@@ -59,10 +59,13 @@ def create_app(test_config: dict | None = None) -> Flask:
         SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "").lower() == "true",
         PERMANENT_SESSION_LIFETIME=timedelta(days=30),
         GEMINI_API_KEY=os.environ.get("GEMINI_API_KEY", ""),
+        TURSO_DATABASE_URL=os.environ.get("TURSO_DATABASE_URL", ""),
+        TURSO_AUTH_TOKEN=os.environ.get("TURSO_AUTH_TOKEN", ""),
     )
     if test_config:
         app.config.update(test_config)
-    Path(app.config["DATABASE"]).parent.mkdir(parents=True, exist_ok=True)
+    if not dbmod._turso_config(app):
+        Path(app.config["DATABASE"]).parent.mkdir(parents=True, exist_ok=True)
 
     dbmod.init_db(app)
     dbmod.init_app(app)

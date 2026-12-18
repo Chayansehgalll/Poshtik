@@ -17,13 +17,13 @@ def signup():
         password = request.form.get("password") or ""
         error = None
         if len(name) < 1:
-            error = "Please enter your name."
+            error = "Please tell us your name so we can personalise your experience."
         elif not EMAIL_RE.match(email):
-            error = "Please enter a valid email address."
+            error = "That email doesn’t look right. Check for typos and try again."
         elif len(password) < 8:
-            error = "Password must be at least 8 characters."
+            error = "Use at least 8 characters so your account stays secure."
         elif query_one("SELECT id FROM users WHERE email=?", (email,)):
-            error = "An account with this email already exists. Try logging in."
+            error = "Looks like you already have an account with this email. Try signing in instead."
         if error:
             return render_template("auth.html", mode="signup", error=error, name=name, email=email), 400
         uid = execute("INSERT INTO users (email, name, password_hash) VALUES (?,?,?)",
@@ -44,7 +44,7 @@ def login():
         password = request.form.get("password") or ""
         user = query_one("SELECT * FROM users WHERE email=?", (email,))
         if not user or not check_password_hash(user["password_hash"], password):
-            return render_template("auth.html", mode="login", error="Invalid email or password.", email=email), 401
+            return render_template("auth.html", mode="login", error="That email and password combination didn’t match. Please try again.", email=email), 401
         session.clear()
         session["user_id"] = user["id"]
         session.permanent = True
@@ -60,6 +60,7 @@ def login():
 @bp.route("/logout", methods=["POST"])
 def logout():
     session.clear()
+    flash("You’re signed out. See you at your next meal.", "info")
     return redirect(url_for("auth.login"))
 
 

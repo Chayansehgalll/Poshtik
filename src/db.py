@@ -1,8 +1,11 @@
-"""SQLite data layer (stdlib sqlite3, no ORM)."""
+"""Data layer: local SQLite (stdlib sqlite3) or hosted Turso/libSQL on Vercel."""
 from __future__ import annotations
 
+import hashlib
 import sqlite3
 from flask import current_app, g
+
+from src import turso
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -151,15 +154,36 @@ CREATE TABLE IF NOT EXISTS coach_messages (
     content TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+CREATE TABLE IF NOT EXISTS app_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT
+);
 """
 
 
-def get_db() -> sqlite3.Connection:
+def _turso_config(app) -> tuple[str, str] | None:
+    url = (app.config.get("TURSO_DATABASE_URL") or "").strip()
+    token = (app.config.get("TURSO_AUTH_TOKEN") or "").strip()
+    if not url and not token:
+        return None
+    if not turso.is_configured(url, token):
+        raise ValueError(
+            "Turso requires both TURSO_DATABASE_URL (libsql:// or https://) "
+            "and TURSO_AUTH_TOKEN."
+        )
+    return url, token
+
+
+def get_db():
     if "db" not in g:
-        conn = sqlite3.connect(current_app.config["DATABASE"])
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys = ON")
-        g.db = conn
+        cfg = _turso_config(current_app)
+        if cfg:
+            g.db = turso.connect(*cfg)
+        else:
+            conn = sqlite3.connect(current_app.config["DATABASE"])
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA foreign_keys = ON")
+            g.db = conn
     return g.db
 
 
@@ -169,7 +193,7 @@ def close_db(_exc=None):
         conn.close()
 
 
-def query(sql: str, params: tuple | list = ()) -> list[sqlite3.Row]:
+def query(sql: str, params: tuple | list = ()) -> list:
     return get_db().execute(sql, params).fetchall()
 
 
@@ -184,15 +208,42 @@ def execute(sql: str, params: tuple | list = ()) -> int:
     return cur.lastrowid
 
 
+def _seed_if_needed(conn) -> None:
+    """Seed the food database only when the seed data actually changed.
+
+    This keeps Vercel cold starts fast: the hosted DB is only touched once
+    instead of re-upserting every food on every new instance.
+    """
+    from src.data.foods_seed import F
+    from src.services.foods import seed_foods
+
+    digest = hashlib.sha256(repr(F).encode("utf-8")).hexdigest()
+    row = conn.execute("SELECT value FROM app_meta WHERE key=?", ("foods_seed_hash",)).fetchone()
+    if row is not None and row["value"] == digest:
+        return
+    seed_foods(conn)
+    conn.execute(
+        "INSERT INTO app_meta (key, value) VALUES (?,?) "
+        "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        ("foods_seed_hash", digest),
+    )
+    conn.commit()
+
+
 def init_db(app):
     import os
+    cfg = _turso_config(app)
+    if cfg:
+        conn = turso.connect(*cfg)
+        conn.executescript(SCHEMA)
+        _seed_if_needed(conn)
+        return
     os.makedirs(os.path.dirname(app.config["DATABASE"]), exist_ok=True)
     conn = sqlite3.connect(app.config["DATABASE"])
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
     conn.commit()
-    from src.services.foods import seed_foods
-    seed_foods(conn)
+    _seed_if_needed(conn)
     conn.close()
 
 

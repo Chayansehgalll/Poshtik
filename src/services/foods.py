@@ -87,9 +87,7 @@ def build_food_from_seed(t) -> dict:
 
 def seed_foods(conn) -> int:
     rows = [build_food_from_seed(t) for t in F if t[0]]
-    for r in rows:
-        conn.execute(
-            """INSERT INTO foods (slug, name, aliases, hindi, category, state, diet, cuisine,
+    sql = """INSERT INTO foods (slug, name, aliases, hindi, category, state, diet, cuisine,
                servings, serving_grams, nutrients, source, source_ref, confidence, tags, search_text)
                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                ON CONFLICT(slug) DO UPDATE SET name=excluded.name, aliases=excluded.aliases,
@@ -97,12 +95,19 @@ def seed_foods(conn) -> int:
                diet=excluded.diet, cuisine=excluded.cuisine, servings=excluded.servings,
                serving_grams=excluded.serving_grams, nutrients=excluded.nutrients,
                source=excluded.source, source_ref=excluded.source_ref,
-               confidence=excluded.confidence, tags=excluded.tags, search_text=excluded.search_text""",
-            (r["slug"], r["name"], r["aliases"], r["hindi"], r["category"], r["state"], r["diet"],
-             r["cuisine"], json.dumps(r["servings"], ensure_ascii=False), r["serving_grams"],
-             json.dumps(r["nutrients"], ensure_ascii=False), r["source"], r["source_ref"],
-             r["confidence"], r["tags"], r["search_text"]),
-        )
+               confidence=excluded.confidence, tags=excluded.tags, search_text=excluded.search_text"""
+    params = [
+        (r["slug"], r["name"], r["aliases"], r["hindi"], r["category"], r["state"], r["diet"],
+         r["cuisine"], json.dumps(r["servings"], ensure_ascii=False), r["serving_grams"],
+         json.dumps(r["nutrients"], ensure_ascii=False), r["source"], r["source_ref"],
+         r["confidence"], r["tags"], r["search_text"])
+        for r in rows
+    ]
+    if hasattr(conn, "executemany"):
+        conn.executemany(sql, params)
+    else:
+        for p in params:
+            conn.execute(sql, p)
     conn.commit()
     return len(rows)
 

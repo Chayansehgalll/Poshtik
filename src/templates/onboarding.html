@@ -1,10 +1,11 @@
 {% extends 'base.html' %}
+{% import '_macros.html' as icons %}
 {% set hide_shell = true %}
 {% block title %}{{ 'Profile & settings' if edit_mode else 'Set up your profile' }}{% endblock %}
 {% block bare_content %}
 <div class="onboard-wrap">
   <div class="inline" style="justify-content:space-between;margin-bottom:16px">
-    <a class="brand" href="{{ url_for('dashboard.home') if edit_mode else url_for('auth.landing') }}"><span class="brand-mark">🍛</span><span>{{ app_name }}<small>India-first nutrition</small></span></a>
+    <a class="brand" href="{{ url_for('dashboard.home') if edit_mode else url_for('auth.landing') }}"><span class="brand-mark">{{ icons.logo() }}</span><span>{{ app_name }}<small>Indian nutrition, simplified</small></span></a>
     <span class="inline">
       {% if edit_mode %}<a class="btn ghost small" href="{{ url_for('dashboard.home') }}">Back to dashboard</a>
       {% else %}<form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn ghost small" type="submit">Sign out</button></form>{% endif %}

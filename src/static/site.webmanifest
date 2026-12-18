@@ -1,0 +1,14 @@
+{
+  "name": "Poshtik — Indian calorie & nutrition tracker",
+  "short_name": "Poshtik",
+  "description": "Log Indian meals with AI, track calories and macros, and get practical nutrition coaching built for Indian kitchens.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#060709",
+  "theme_color": "#ff7a45",
+  "icons": [
+    { "src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

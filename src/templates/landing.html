@@ -1,31 +1,213 @@
 {% extends 'base.html' %}
+{% import '_macros.html' as icons %}
 {% set hide_shell = true %}
-{% block title %}India-first calorie & nutrition tracker{% endblock %}
+{% block title %}Indian calorie tracker that speaks your food{% endblock %}
+{% block og_title %}Poshtik — know your food, hit your goals{% endblock %}
+{% block meta_description %}Log roti, dal, idli and sabzi in seconds with AI photo, voice or text logging. Free Indian calorie & nutrition tracker with honest, science-backed targets.{% endblock %}
+{% block body_class %}landing-page{% endblock %}
 {% block bare_content %}
-<div class="landing-hero">
-  <div class="landing-wrap">
-    <div class="landing-nav">
-      <span class="brand"><span class="brand-mark">🍛</span><span>{{ app_name }}<small>India-first nutrition</small></span></span>
-      <span class="inline"><a class="btn ghost" href="{{ url_for('auth.login') }}">Sign in</a><a class="btn" href="{{ url_for('auth.signup') }}">Get started</a></span>
+<div class="landing">
+  <header class="landing-nav-wrap">
+    <div class="landing-wrap landing-nav">
+      <a class="brand" href="{{ url_for('auth.landing') }}" aria-label="{{ app_name }} home">
+        <span class="brand-mark">{{ icons.logo() }}</span>
+        <span>{{ app_name }}<small>Indian nutrition, simplified</small></span>
+      </a>
+      <nav class="landing-links" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#science">Our science</a>
+      </nav>
+      <span class="inline landing-nav-cta">
+        <a class="btn ghost" href="{{ url_for('auth.login') }}">Sign in</a>
+        <a class="btn" href="{{ url_for('auth.signup') }}">Get started free</a>
+      </span>
     </div>
-    <span class="badge green" style="margin-bottom:12px">Built for Indian kitchens, not Western food tables</span>
-    <h1>Log Indian food the way you actually eat it.</h1>
-    <p class="lead">Photo, voice or natural text logging. Understands katori, roti and bowl sizes, raw vs cooked weights, tadka ghee and regional dishes. Science-based targets, transparent estimates.</p>
-    <div class="inline" style="margin-top:18px">
-      <a class="btn" href="{{ url_for('auth.signup') }}">Start tracking free</a>
-      <a class="btn secondary" href="{{ url_for('auth.login') }}">I already have an account</a>
+  </header>
+
+  <section class="landing-hero">
+    <div class="landing-wrap landing-hero-grid">
+      <div class="hero-copy">
+        <span class="eyebrow"><span class="pulse-dot"></span> Built for Indian kitchens</span>
+        <h1>Know your food.<br><span class="grad-text">Hit your goals.</span></h1>
+        <p class="lead">The nutrition tracker that understands real Indian meals — 2 rotis, a katori of dal, a spoon of tadka ghee and all. Log in seconds, get honest numbers, and follow a plan that fits your life.</p>
+        <div class="landing-cta-row">
+          <a class="btn btn-lg" href="{{ url_for('auth.signup') }}">Start tracking free {{ icons.icon('arrow-right') }}</a>
+          <a class="btn secondary btn-lg" href="{{ url_for('auth.login') }}">I already have an account</a>
+        </div>
+        <ul class="trust-row">
+          <li>{{ icons.icon('check') }} Free to start</li>
+          <li>{{ icons.icon('check') }} No card needed</li>
+          <li>{{ icons.icon('check') }} Photo, voice or text</li>
+        </ul>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <div class="hero-glow"></div>
+        <div class="preview-card">
+          <div class="preview-top">
+            <div><small>Today</small><b>Your daily plate</b></div>
+            <span class="badge green">On track</span>
+          </div>
+          <div class="preview-ring-row">
+            <div class="preview-ring">
+              <div class="preview-ring-inner"><b>1,640</b><small>of 2,050 kcal</small></div>
+            </div>
+            <div class="preview-macros">
+              <div><span>Protein <b>96g</b></span><div class="bar protein"><span style="width:72%"></span></div></div>
+              <div><span>Carbs <b>182g</b></span><div class="bar carbs"><span style="width:64%"></span></div></div>
+              <div><span>Fat <b>52g</b></span><div class="bar fat"><span style="width:58%"></span></div></div>
+            </div>
+          </div>
+          <div class="preview-meal">
+            <span class="meal-ico">{{ icons.icon('bowl') }}</span>
+            <div><b>2 rotis + dal tadka</b><small>Lunch · 1 katori dal, 1 tsp ghee</small></div>
+            <strong>412</strong>
+          </div>
+          <div class="preview-meal">
+            <span class="meal-ico">{{ icons.icon('bowl') }}</span>
+            <div><b>Paneer bhurji + 1 roti</b><small>Breakfast · 120 g paneer</small></div>
+            <strong>486</strong>
+          </div>
+        </div>
+        <div class="float-chip chip-a">{{ icons.icon('camera') }} <span>Snap a thali — AI estimates portions</span></div>
+        <div class="float-chip chip-b">{{ icons.icon('sparkles') }} <span>“2 rotis, 1 katori dal” logged</span></div>
+      </div>
     </div>
-  </div>
-</div>
-<div class="landing-wrap" style="padding-bottom:60px">
-  <div class="feature-grid">
-    <div class="feature"><div class="fi">📷</div><h3>Photo &amp; natural-language logging</h3><p class="muted">Gemini identifies each item in a thali, estimates portions, and flags hidden oil, ghee and cream. You review and correct before saving.</p></div>
-    <div class="feature"><div class="fi">🍲</div><h3>Indian food intelligence</h3><p class="muted">Roti with or without ghee, dal tadka, masala dosa, dhokla, rajma, kadhi, lassi and more — with regional names and raw/cooked states kept separate.</p></div>
-    <div class="feature"><div class="fi">🧮</div><h3>Transparent nutrition science</h3><p class="muted">Mifflin-St Jeor BMR, activity-adjusted TDEE, goal-based macros, ICMR-NIN micronutrient references, and safety floors for aggressive targets.</p></div>
-    <div class="feature"><div class="fi">⚖️</div><h3>Weight trends, not noise</h3><p class="muted">Daily logs, 7-day rolling average, weekly and monthly changes, estimated time to target, plus weekly reports that reason over trends.</p></div>
-    <div class="feature"><div class="fi">🥘</div><h3>Recipes that calculate themselves</h3><p class="muted">Add paneer, onion, tomato and 5 g oil — get total weight, per-100 g and per-serving nutrition, then log the exact portion you ate.</p></div>
-    <div class="feature"><div class="fi">🧠</div><h3>Coach, meal ideas &amp; reports</h3><p class="muted">A coach that uses your real logs, Indian meal suggestions for your remaining calories, weekly meal plans and grocery lists, CSV exports.</p></div>
-  </div>
-  <p class="hint" style="margin-top:24px">{{ app_name }} is an educational estimation tool, not a medical device. It does not diagnose deficiencies or prescribe treatment. Consult a registered dietitian or doctor for medical nutrition advice.</p>
+  </section>
+
+  <section class="landing-strip">
+    <div class="landing-wrap strip-grid">
+      <div><b>Seconds to log</b><span>Photo, voice, text or search</span></div>
+      <div><b>160+ Indian foods</b><span>Regional dishes and everyday staples</span></div>
+      <div><b>Katori-ready portions</b><span>Roti, bowl, glass and grams</span></div>
+      <div><b>Transparent estimates</b><span>You review and edit before saving</span></div>
+    </div>
+  </section>
+
+  <section class="landing-section" id="features">
+    <div class="landing-wrap">
+      <div class="section-head">
+        <span class="eyebrow">Everything you need, nothing you don’t</span>
+        <h2>Tracking that finally fits how you eat</h2>
+        <p>Most apps ask you to think like a food database. Poshtik thinks like an Indian kitchen — then gives you the numbers you actually need.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature">
+          <div class="fi">{{ icons.icon('camera') }}</div>
+          <h3>Snap it. Log it.</h3>
+          <p>Photograph your thali and let AI identify each dish and estimate portions — including the hidden oil, ghee and cream. You confirm every item before it’s saved.</p>
+        </article>
+        <article class="feature">
+          <div class="fi">{{ icons.icon('sparkles') }}</div>
+          <h3>Type it like you’d say it</h3>
+          <p>“2 rotis, 1 katori dal, extra ghee.” Describe meals naturally in English or Hinglish and get an editable, item-by-item nutrition breakdown.</p>
+        </article>
+        <article class="feature">
+          <div class="fi">{{ icons.icon('bowl') }}</div>
+          <h3>Made for Indian plates</h3>
+          <p>Roti with or without ghee, dal tadka, masala dosa, dhokla, rajma, kadhi, lassi and more — with regional names, katori measures and raw vs cooked states kept separate.</p>
+        </article>
+        <article class="feature">
+          <div class="fi">{{ icons.icon('chart') }}</div>
+          <h3>Science, not guesswork</h3>
+          <p>Mifflin-St Jeor BMR, activity-adjusted TDEE, goal-based macros and ICMR-NIN micronutrient references — with safety floors so your targets stay sensible.</p>
+        </article>
+        <article class="feature">
+          <div class="fi">{{ icons.icon('scale') }}</div>
+          <h3>Progress you can feel</h3>
+          <p>Daily logs, a 7-day rolling weight average, weekly and monthly trends, water and micronutrients — so you see the signal, not just daily noise.</p>
+        </article>
+        <article class="feature">
+          <div class="fi">{{ icons.icon('coach') }}</div>
+          <h3>A coach that knows your day</h3>
+          <p>Ask what to eat with your remaining calories, get Indian meal ideas, weekly plans, grocery lists and reports that reason over your real logs.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="landing-section how-section" id="how">
+    <div class="landing-wrap">
+      <div class="section-head">
+        <span class="eyebrow">Simple by design</span>
+        <h2>From “what’s in my thali?” to clarity in three steps</h2>
+      </div>
+      <div class="steps-grid">
+        <article class="step-card">
+          <span class="step-num">01</span>
+          <h3>Tell us about you</h3>
+          <p>Share your age, height, weight, goal and food preferences. Takes about a minute — and we’ll suggest a target you can actually live with.</p>
+        </article>
+        <article class="step-card">
+          <span class="step-num">02</span>
+          <h3>Log meals your way</h3>
+          <p>Snap a photo, type a sentence, search the Indian food database or add a recipe. Correct any portion before you save — you’re always in charge.</p>
+        </article>
+        <article class="step-card">
+          <span class="step-num">03</span>
+          <h3>See the full picture</h3>
+          <p>Track calories, macros, fibre, water and micronutrients. Watch weight trends, read weekly reports and ask the coach what to eat next.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="landing-section" id="science">
+    <div class="landing-wrap science-grid">
+      <div>
+        <span class="eyebrow">Honest numbers</span>
+        <h2>Built on real nutrition science — and real food</h2>
+        <p class="lead-sm">No magic detoxes or crash-diet targets. Poshtik shows its working, so you can trust the number and adjust with confidence.</p>
+        <ul class="check-list">
+          <li>{{ icons.icon('check') }}<div><b>Energy that makes sense</b><span>Mifflin-St Jeor BMR, an activity-adjusted TDEE and a goal-based calorie target.</span></div></li>
+          <li>{{ icons.icon('check') }}<div><b>Macros and micros together</b><span>Protein, carbs, fat and fibre targets, plus ICMR-NIN reference values for key vitamins and minerals.</span></div></li>
+          <li>{{ icons.icon('check') }}<div><b>Indian food composition data</b><span>Curated values based on ICMR-NIN IFCT 2017 and USDA FoodData Central, with sources shown for every food.</span></div></li>
+          <li>{{ icons.icon('shield') }}<div><b>Safety first</b><span>Reasonable rate-of-loss limits and gentle flags for minors, pregnancy and eating-disorder history.</span></div></li>
+        </ul>
+      </div>
+      <aside class="science-card">
+        <span class="badge green">Transparent by design</span>
+        <h3>Your estimate, explained</h3>
+        <div class="science-example">
+          <div><span class="food-dot"></span><div><b>2 rotis</b><small>60 g each · whole wheat</small></div><strong>240</strong></div>
+          <div><span class="food-dot"></span><div><b>Dal tadka</b><small>1 katori · 150 g</small></div><strong>180</strong></div>
+          <div><span class="food-dot"></span><div><b>Ghee</b><small>1 tsp · 5 g</small></div><strong>45</strong></div>
+        </div>
+        <div class="science-total"><span>Estimated total</span><b>465 kcal</b></div>
+        <p class="hint">Portions vary by recipe and household. That’s why every item stays editable before you save — and you can see the source and confidence for each food.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="landing-cta-band">
+    <div class="landing-wrap">
+      <div class="cta-card">
+        <div>
+          <span class="eyebrow">Your next meal is a fresh start</span>
+          <h2>Start knowing your food today.</h2>
+          <p>Create your free account, set your goal and log your first meal in under a minute.</p>
+        </div>
+        <div class="cta-actions">
+          <a class="btn btn-lg" href="{{ url_for('auth.signup') }}">Create your free account {{ icons.icon('arrow-right') }}</a>
+          <a class="btn secondary btn-lg" href="{{ url_for('auth.login') }}">Sign in</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="landing-footer">
+    <div class="landing-wrap footer-grid">
+      <a class="brand" href="{{ url_for('auth.landing') }}">
+        <span class="brand-mark">{{ icons.logo() }}</span>
+        <span>{{ app_name }}<small>Indian nutrition, simplified</small></span>
+      </a>
+      <p class="disclaimer">{{ app_name }} is an educational estimation tool, not a medical device. It does not diagnose deficiencies or prescribe treatment. Food values are estimates — consult a registered dietitian or doctor for medical nutrition advice.</p>
+      <div class="inline footer-links">
+        <a href="{{ url_for('auth.login') }}">Sign in</a>
+        <a href="{{ url_for('auth.signup') }}">Create account</a>
+      </div>
+    </div>
+  </footer>
 </div>
 {% endblock %}

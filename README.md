@@ -6,7 +6,7 @@ A Flask + SQLite web app for tracking Indian meals, with deterministic nutrition
 
 - **Onboarding & personalised targets** — Mifflin–St Jeor BMR, activity-adjusted TDEE, goal/rate-based surplus or deficit, safety calorie floors (1500 kcal men / 1200 kcal women), caps for minors, pregnancy/medical flags, and transparent warnings.
 - **Macro & micronutrient targets** — protein from g/kg, fat with lower/upper bounds, carbs as remainder, fibre (14 g/1000 kcal, min 25 g), water (35 ml/kg), and ICMR-NIN 2020-style vitamin/mineral references with RDA/AI/limit kinds.
-- **Indian food intelligence** — ~150 curated raw/cooked foods with Hindi names, regional tags and household servings (katori, bowl, glass, roti, piece, plate, tbsp, tsp). User-configurable katori/bowl/glass sizes.
+- **Indian food intelligence** — 160+ curated raw/cooked foods with Hindi names, regional tags and household servings (katori, bowl, glass, roti, piece, plate, tbsp, tsp). User-configurable katori/bowl/glass sizes.
 - **Flexible logging** — AI text or photo analysis (Gemini), editable result cards, voice input (Web Speech API), manual food search with unit conversion, quick recent/frequent items, custom foods.
 - **AI guardrails** — strict JSON schema, server-side validation, macro/calorie cross-checks, kcal implied by macros preferred on mismatch, ±20% ranges, database matches replace AI numbers, unmatched items labelled `ai_estimate`, response caching and usage logging. The API key never reaches the browser.
 - **Daily dashboard** — calorie ring, macro progress, meal sections, micronutrient breakdown (vitamins, minerals, limits), water tracker, edit/delete entries, recent/frequent quick add.
@@ -49,6 +49,22 @@ Without `GEMINI_API_KEY`, manual logging, recipes, planner, reports, weight trac
 | `GEMINI_MODEL` | Optional model override (default `gemini-3.5-flash-lite`) |
 | `SECRET_KEY` | Optional fixed Flask session key (otherwise stored in `instance/.secret_key`) |
 | `COOKIE_SECURE` | Set `true` when serving over HTTPS |
+| `TURSO_DATABASE_URL` | Hosted Turso database URL (e.g. `libsql://<db>-<org>.turso.io`) — enables persistent storage |
+| `TURSO_AUTH_TOKEN` | Turso database token paired with `TURSO_DATABASE_URL` |
+
+## Persistence on Vercel (Turso)
+
+Vercel's filesystem is ephemeral, so the local SQLite file under `/tmp` is lost on cold starts, redeploys and across instances. On Vercel, set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` so Poshtik uses a hosted libSQL database instead:
+
+```powershell
+turso db create poshtik
+turso db show poshtik --url          # use as TURSO_DATABASE_URL
+turso db tokens create poshtik       # use as TURSO_AUTH_TOKEN
+```
+
+Add both variables (plus `GEMINI_API_KEY`, `SECRET_KEY`, and `COOKIE_SECURE=true`) in Vercel → Project → Settings → Environment Variables, then redeploy. Locally, leave Turso variables blank to keep using `instance/annapurna.db`. The schema is created automatically on first connection and the food seed is only re-upserted when it actually changes, keeping cold starts fast.
+
+Switching an existing installation from SQLite to Turso does not copy its existing accounts or logs; the two databases are separate. Migrate any existing data before directing users to the Turso-backed deployment.
 
 ## Tests
 
@@ -56,7 +72,7 @@ Without `GEMINI_API_KEY`, manual logging, recipes, planner, reports, weight trac
 .venv\Scripts\python.exe -m pytest
 ```
 
-78 tests cover BMR/TDEE, deficits/surpluses, safety floors and minor caps, macro/micro targets, unit conversions (katori/bowl/glass/roti/piece + density), recipe math, meal CRUD and daily totals, weight trends, AI validation/reconciliation with mocked Gemini responses, CSRF/auth isolation, exports, planner, recipes and the end-to-end onboarding → log → report flow.
+90 tests cover BMR/TDEE, deficits/surpluses, safety floors and minor caps, macro/micro targets, unit conversions (katori/bowl/glass/roti/piece + density), recipe math, meal CRUD and daily totals, weight trends, AI validation/reconciliation with mocked Gemini responses, CSRF/auth isolation, exports, planner, recipes, the Turso adapter/configuration/seed-skip paths and the end-to-end onboarding → log → report flow.
 
 ## Project layout
 
@@ -64,12 +80,13 @@ Without `GEMINI_API_KEY`, manual logging, recipes, planner, reports, weight trac
 run.py
 src/
   app.py            app factory, CSRF, security headers, error handlers
-  db.py             SQLite schema and helpers
+  db.py             schema, SQLite/Turso switching and helpers
+  turso.py          libSQL HTTP adapter with sqlite3-compatible rows/cursors
   data/foods_seed.py
   services/         nutrition, units, foods, recipes, gemini, tracking
   routes/           auth, onboarding, dashboard, meals, ai, weight, recipes, reports, planner, settings
-  templates/        Jinja templates
-  static/           style.css, app.js, theme-init.js
+  templates/        Jinja templates (landing, auth, app shell, etc.)
+  static/           style.css, app.js, theme-init.js, self-hosted fonts, logo/favicons, manifest
 tests/              pytest suite
 instance/           local DB + secret key (git-ignored)
 ```
