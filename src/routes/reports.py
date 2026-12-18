@@ -52,9 +52,10 @@ def export_weight():
     rows = query("SELECT * FROM weight_logs WHERE user_id=? ORDER BY log_date", (g.user["id"],))
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["date", "weight_kg", "waist_cm", "body_fat_pct", "notes"])
+    w.writerow(["date", "weight_kg", "waist_in", "body_fat_pct", "notes"])
     for r in rows:
-        w.writerow([r["log_date"], r["weight_kg"], r["waist_cm"], r["body_fat_pct"], r["notes"] or ""])
+        waist_in = tracking.cm_to_inches(r["waist_cm"]) if r["waist_cm"] is not None else None
+        w.writerow([r["log_date"], r["weight_kg"], waist_in, r["body_fat_pct"], r["notes"] or ""])
     return _csv_response(buf.getvalue(), f"poshtik-weight-{tracking.today()}.csv")
 
 
@@ -101,6 +102,9 @@ def export_data():
         "water": [dict(r) for r in query("SELECT log_date, ml FROM water_logs WHERE user_id=?", (uid,))],
         "weights": [dict(r) for r in query("SELECT log_date, weight_kg, waist_cm, body_fat_pct, notes FROM weight_logs WHERE user_id=?", (uid,))],
     }
+    for measurement in data["weights"]:
+        waist_cm = measurement["waist_cm"]
+        measurement["waist_in"] = tracking.cm_to_inches(waist_cm) if waist_cm is not None else None
     for m in data["meals"]:
         try:
             m["nutrients"] = json.loads(m["nutrients"] or "{}")

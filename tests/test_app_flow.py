@@ -134,16 +134,28 @@ def test_batch_add_and_quick_items(user, csrf, headers):
 
 def test_weight_page_and_post(user, fresh):
     tok = fresh
-    r = user.post("/weight", data={"weight_kg": "77.5", "waist_cm": "90", "_csrf": tok})
+    r = user.post("/weight", data={"weight_kg": "77.5", "waist_in": "35.4", "_csrf": tok})
     assert r.status_code == 302
     r = user.get("/weight")
     assert r.status_code == 200
-    assert "77.5" in r.get_data(as_text=True)
+    body = r.get_data(as_text=True)
+    assert "77.5" in body
+    assert "35.4 in" in body
+    assert "Waist (in)" in body
     r = user.post("/weight", data={"weight_kg": "5", "_csrf": tok}, follow_redirects=True)
     assert r.status_code == 200
 
 
+def test_weight_api_accepts_inches(user, headers):
+    r = user.post("/api/weight", json={"waist_in": 36}, headers=headers)
+    assert r.status_code == 200 and r.get_json()["ok"]
+    assert "36.0 in" in user.get("/weight").get_data(as_text=True)
+    r = user.post("/api/weight", json={"waist_in": 36, "waist_cm": 91.4}, headers=headers)
+    assert r.status_code == 400
+
+
 def test_reports_and_exports(user, csrf, headers):
+    user.post("/weight", data={"waist_in": "35.4", "_csrf": csrf})
     user.post("/api/meals/add", json={"name": "Poha", "grams": 200, "meal_type": "breakfast",
                                       "nutrients": {"kcal": 270, "protein_g": 6, "carbs_g": 45, "fat_g": 7}}, headers=headers)
     assert user.get("/reports").status_code == 200
@@ -151,13 +163,15 @@ def test_reports_and_exports(user, csrf, headers):
     assert r.status_code == 200 and r.headers["Content-Type"].startswith("text/csv")
     assert "Poha" in r.get_data(as_text=True)
     r = user.get("/export/weight.csv")
-    assert r.status_code == 200
+    assert r.status_code == 200 and "waist_in" in r.get_data(as_text=True)
     r = user.get("/export/report.csv")
     assert r.status_code == 200 and "Weekly report" in r.get_data(as_text=True)
     r = user.get("/export/data.json")
     assert r.status_code == 200
     j = r.get_json()
     assert j["meals"] and j["profile"]["height_cm"] == 175.0
+    assert j["weights"][0]["waist_in"] == 35.4
+    assert j["weights"][0]["waist_cm"] == 89.9
     assert "password" not in str(j).lower()
 
 

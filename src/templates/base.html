@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <meta name="theme-color" content="#060709">
+  <meta name="theme-color" content="#080807">
   <meta name="description" content="{% block meta_description %}Poshtik is the India-first calorie and nutrition tracker. Log roti, dal, idli and sabzi with AI photo, voice or text logging, and get honest, science-backed targets.{% endblock %}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="{{ app_name }}">
@@ -20,7 +20,6 @@
   <link rel="manifest" href="{{ url_for('static', filename='site.webmanifest') }}">
   <link rel="preload" href="{{ url_for('static', filename='fonts/manrope-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="{{ url_for('static', filename='fonts/sora-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
-  <script src="{{ url_for('static', filename='theme-init.js') }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   {% block head %}{% endblock %}
 </head>
@@ -40,7 +39,6 @@
       {% endfor %}
     </nav>
     <div class="side-foot">
-      <button class="btn secondary small" type="button" data-theme-toggle aria-label="Toggle dark mode">{{ icons.icon('moon') }} Theme</button>
       <form method="post" action="{{ url_for('auth.logout') }}">
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
         <button class="btn ghost small block" type="submit">{{ icons.icon('logout') }} Sign out</button>
@@ -54,7 +52,6 @@
         <div class="sub">{% block page_sub %}{% endblock %}</div>
       </div>
       {% if profile and profile.onboarded %}
-      <button class="icon-btn" type="button" data-theme-toggle aria-label="Toggle theme">{{ icons.icon('moon') }}</button>
       <button class="btn" type="button" data-open-add>{{ icons.icon('plus') }} <span class="hide-mobile">Add food</span></button>
       {% endif %}
     </header>

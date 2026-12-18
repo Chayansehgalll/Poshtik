@@ -184,6 +184,14 @@ def water_history(user_id: int, days: int = 14) -> list[dict]:
 
 
 # ---------------------------------------------------------------- weights
+def cm_to_inches(value: float) -> float:
+    return round(float(value) / 2.54, 1)
+
+
+def inches_to_cm(value: float) -> float:
+    return round(float(value) * 2.54, 1)
+
+
 def _trend(points: list[tuple[str, float]], window_days: int = 7):
     """Return rolling average of readings within the trailing window for each point."""
     out = []
@@ -208,7 +216,7 @@ def add_weight(user_id: int, log_date: str | None, weight_kg: float | None = Non
     if waist_cm is not None:
         waist_cm = float(waist_cm)
         if not (30 <= waist_cm <= 250):
-            raise ValueError("Waist must be between 30 and 250 cm")
+            raise ValueError("Waist must be between 30 and 250 cm (11.8–98.4 in)")
     if body_fat_pct is not None:
         body_fat_pct = float(body_fat_pct)
         if not (2 <= body_fat_pct <= 75):

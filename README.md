@@ -86,7 +86,7 @@ src/
   services/         nutrition, units, foods, recipes, gemini, tracking
   routes/           auth, onboarding, dashboard, meals, ai, weight, recipes, reports, planner, settings
   templates/        Jinja templates (landing, auth, app shell, etc.)
-  static/           style.css, app.js, theme-init.js, self-hosted fonts, logo/favicons, manifest
+  static/           style.css, app.js, self-hosted fonts, logo/favicons, manifest
 tests/              pytest suite
 instance/           local DB + secret key (git-ignored)
 ```

@@ -13,7 +13,7 @@
     <div class="stat"><div class="s-label">Progress to target</div><div class="s-val">{{ overview.progress_pct|n1 ~ '%' if overview.progress_pct is not none else '—' }}</div><div class="s-sub">{{ overview.goal|capitalize }} goal</div></div>
     <div class="stat"><div class="s-label">Weekly change</div><div class="s-val">{{ ('%+.2f'|format(overview.weekly_change)) ~ ' kg' if overview.weekly_change is not none else '—' }}</div><div class="s-sub">7-day trend vs a week ago</div></div>
     <div class="stat"><div class="s-label">Monthly change</div><div class="s-val">{{ ('%+.2f'|format(overview.monthly_change)) ~ ' kg' if overview.monthly_change is not none else '—' }}</div><div class="s-sub">trend vs 4 weeks ago</div></div>
-    <div class="stat"><div class="s-label">Waist</div><div class="s-val">{{ overview.waist_cm|n1 ~ ' cm' if overview.waist_cm else '—' }}</div><div class="s-sub">body fat {{ overview.body_fat_pct|n1 ~ '%' if overview.body_fat_pct else 'not logged' }}</div></div>
+    <div class="stat"><div class="s-label">Waist</div><div class="s-val">{{ overview.waist_in|n1 ~ ' in' if overview.waist_in is defined and overview.waist_in is not none else '—' }}</div><div class="s-sub">body fat {{ overview.body_fat_pct|n1 ~ '%' if overview.body_fat_pct else 'not logged' }}</div></div>
     <div class="stat"><div class="s-label">Est. time to target</div><div class="s-val">{{ overview.eta.weeks ~ ' wks' if overview.eta else '—' }}</div><div class="s-sub">{{ overview.eta.date if overview.eta else 'needs a consistent trend' }}</div></div>
   </div>
   <div class="alert info">{{ overview.note }}</div>
@@ -29,7 +29,7 @@
         <div class="grid-2">
           <div class="field"><label for="w-date">Date</label><input id="w-date" type="date" name="log_date" value="{{ today }}" max="{{ today }}" required></div>
           <div class="field"><label for="w-kg">Weight (kg)</label><input id="w-kg" type="number" name="weight_kg" step="0.1" min="20" max="400" inputmode="decimal" placeholder="e.g. 71.4"></div>
-          <div class="field"><label for="w-waist">Waist (cm) <span class="hint" style="display:inline">optional</span></label><input id="w-waist" type="number" name="waist_cm" step="0.1" min="30" max="250" inputmode="decimal" placeholder="e.g. 86"></div>
+          <div class="field"><label for="w-waist">Waist (in) <span class="hint" style="display:inline">optional</span></label><input id="w-waist" type="number" name="waist_in" step="0.1" min="11.8" max="98.4" inputmode="decimal" placeholder="e.g. 34.0"></div>
           <div class="field"><label for="w-bf">Body fat % <span class="hint" style="display:inline">optional</span></label><input id="w-bf" type="number" name="body_fat_pct" step="0.1" min="2" max="75" inputmode="decimal" placeholder="only if measured reliably"></div>
         </div>
         <div class="field"><label for="w-notes">Notes <span class="hint" style="display:inline">optional</span></label><input id="w-notes" type="text" name="notes" maxlength="200" placeholder="e.g. morning, after travel, sick"></div>
@@ -52,12 +52,12 @@
     <div class="card-head" style="padding:16px 20px 0"><h2>History</h2><a class="btn secondary small" href="{{ url_for('reports.export_weight') }}">{{ icons.icon('download') }} CSV</a></div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Date</th><th class="num">Weight (kg)</th><th class="num">Waist (cm)</th><th class="num">Body fat %</th><th>Notes</th><th></th></tr></thead>
+        <thead><tr><th>Date</th><th class="num">Weight (kg)</th><th class="num">Waist (in)</th><th class="num">Body fat %</th><th>Notes</th><th></th></tr></thead>
         <tbody>
         {% for l in logs %}
           <tr>
             <td>{{ l.log_date }}</td><td class="num">{{ l.weight_kg|n1 if l.weight_kg else '—' }}</td>
-            <td class="num">{{ l.waist_cm|n1 if l.waist_cm else '—' }}</td><td class="num">{{ l.body_fat_pct|n1 if l.body_fat_pct else '—' }}</td>
+            <td class="num">{{ l.waist_in|n1 if l.waist_in is not none else '—' }}</td><td class="num">{{ l.body_fat_pct|n1 if l.body_fat_pct else '—' }}</td>
             <td>{{ l.notes or '' }}</td>
             <td><form method="post" action="{{ url_for('weight.delete_weight', log_id=l.id) }}" data-confirm="Delete this measurement?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="icon-btn" type="submit" aria-label="Delete measurement">{{ icons.icon('trash') }}</button></form></td>
           </tr>

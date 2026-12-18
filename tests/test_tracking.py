@@ -125,6 +125,12 @@ def test_weight_same_day_upsert(app, uid):
         assert logs[0]["notes"] == "morning"
 
 
+def test_waist_inches_convert_to_and_from_stored_centimetres():
+    cm = tracking.inches_to_cm(35.4)
+    assert cm == pytest.approx(89.9)
+    assert tracking.cm_to_inches(cm) == pytest.approx(35.4)
+
+
 def test_weekly_report_empty_and_with_data(app, uid):
     with app.app_context():
         r = tracking.weekly_report(uid)

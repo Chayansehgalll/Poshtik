@@ -13,7 +13,12 @@ def weight_page():
     profile = g.profile
     targets = tracking.effective_targets(uid, profile)
     overview = tracking.weight_overview(uid, profile, targets)
+    if overview.get("waist_cm") is not None:
+        overview["waist_in"] = tracking.cm_to_inches(overview["waist_cm"])
     logs = list(reversed(tracking.weight_logs(uid)))[:60]
+    for log in logs:
+        log["waist_in"] = (tracking.cm_to_inches(log["waist_cm"])
+                           if log["waist_cm"] is not None else None)
     return render_template("weight.html", overview=overview, logs=logs, targets=targets, today=tracking.today())
 
 
@@ -26,7 +31,9 @@ def add_weight_form():
         v = (f.get(k) or "").strip()
         return float(v) if v else None
     try:
-        tracking.add_weight(uid, f.get("log_date"), num("weight_kg"), num("waist_cm"),
+        waist_in = num("waist_in")
+        waist_cm = tracking.inches_to_cm(waist_in) if waist_in is not None else None
+        tracking.add_weight(uid, f.get("log_date"), num("weight_kg"), waist_cm,
                             num("body_fat_pct"), (f.get("notes") or "").strip()[:200] or None)
         flash("Measurement saved. Targets update from your 7-day weight trend.", "success")
     except ValueError as e:
@@ -47,7 +54,12 @@ def add_weight_api():
         except (TypeError, ValueError):
             raise ValueError(f"Invalid {k}")
     try:
-        tracking.add_weight(g.user["id"], p.get("log_date"), num("weight_kg"), num("waist_cm"),
+        waist_in, waist_cm = num("waist_in"), num("waist_cm")
+        if waist_in is not None and waist_cm is not None:
+            raise ValueError("Provide waist_in or waist_cm, not both")
+        if waist_in is not None:
+            waist_cm = tracking.inches_to_cm(waist_in)
+        tracking.add_weight(g.user["id"], p.get("log_date"), num("weight_kg"), waist_cm,
                             num("body_fat_pct"), (p.get("notes") or "").strip()[:200] or None)
     except ValueError as e:
         return jsonify({"ok": False, "error": str(e)}), 400

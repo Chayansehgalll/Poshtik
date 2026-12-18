@@ -49,15 +49,6 @@
     else location.reload();
   }
 
-  /* ---------------- theme ---------------- */
-  function setTheme(t) {
-    document.documentElement.setAttribute('data-theme', t);
-    try { localStorage.setItem('poshtik-theme', t); } catch (e) { }
-  }
-  $$('[data-theme-toggle]').forEach(b => b.addEventListener('click', () => {
-    setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
-  }));
-
   document.addEventListener('submit', (e) => {
     const f = e.target.closest('form[data-confirm]');
     if (f && !confirm(f.dataset.confirm)) e.preventDefault();
