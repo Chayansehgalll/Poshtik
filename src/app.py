@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import secrets
+import tempfile
 from datetime import timedelta
 from pathlib import Path
 
@@ -35,13 +36,23 @@ def _secret_key(instance_path: Path) -> str:
     return key
 
 
+def _instance_dir(app: Flask) -> Path:
+    override = os.environ.get("POSHTIK_INSTANCE_DIR")
+    if override:
+        return Path(override)
+    # Serverless platforms (Vercel) have a read-only app directory; only /tmp is writable.
+    if os.environ.get("VERCEL"):
+        return Path(tempfile.gettempdir()) / "poshtik"
+    return Path(app.instance_path)
+
+
 def create_app(test_config: dict | None = None) -> Flask:
     app = Flask(__name__, template_folder="templates", static_folder="static")
-    instance_path = Path(app.instance_path)
+    instance_path = _instance_dir(app)
     instance_path.mkdir(parents=True, exist_ok=True)
     app.config.update(
         SECRET_KEY=_secret_key(instance_path),
-        DATABASE=str(instance_path / "annapurna.db"),
+        DATABASE=os.environ.get("DATABASE") or str(instance_path / "annapurna.db"),
         MAX_CONTENT_LENGTH=9 * 1024 * 1024,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
