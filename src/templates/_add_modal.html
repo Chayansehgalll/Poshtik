@@ -1,0 +1,171 @@
+{% import '_macros.html' as icons %}
+<div class="modal-backdrop hidden" id="add-modal" role="dialog" aria-modal="true" aria-labelledby="add-modal-title">
+  <div class="modal wide">
+    <div class="modal-head">
+      <h2 id="add-modal-title">Log food</h2>
+      <button class="icon-btn" type="button" data-close-modal aria-label="Close">{{ icons.icon('x') }}</button>
+    </div>
+    <div class="modal-body">
+      <div class="grid-2" style="margin-bottom:14px">
+        <div>
+          <label for="add-meal-type">Meal</label>
+          <select id="add-meal-type">
+            <option value="breakfast">Breakfast</option>
+            <option value="lunch" selected>Lunch</option>
+            <option value="snacks">Evening snacks</option>
+            <option value="dinner">Dinner</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <div>
+          <label for="add-date">Date</label>
+          <input type="date" id="add-date" value="{{ d|default(today) }}" max="{{ today }}">
+        </div>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button type="button" class="active" data-tab="describe" role="tab">Describe</button>
+        <button type="button" data-tab="photo" role="tab">Photo</button>
+        <button type="button" data-tab="manual" role="tab">Search / manual</button>
+        <button type="button" data-tab="recent" role="tab">Recent</button>
+      </div>
+
+      <div class="tab-panel active" id="tab-describe">
+        <label for="ai-text">What did you eat? Type naturally — English, Hinglish or Hindi.</label>
+        <textarea id="ai-text" placeholder="e.g. 2 rotis, 1 katori dal tadka, aloo sabzi and a bowl of curd&#10;or: 3 idli with sambar and coconut chutney&#10;or: 150g paneer bhurji with 2 rotis"></textarea>
+        <div class="hint">Mention quantities and units where you can (katori, bowl, roti, grams, glass). Homemade dishes vary — add oil/ghee details for better accuracy.</div>
+        <div class="chips" id="example-chips">
+          <button type="button" class="chip" data-example="2 rotis, 1 katori dal tadka, 1 katori mixed vegetable sabzi and 1 katori curd">2 rotis + dal + sabzi + curd</button>
+          <button type="button" class="chip" data-example="2 aloo parathas with 1 katori curd and a cup of masala chai">Aloo paratha breakfast</button>
+          <button type="button" class="chip" data-example="1 glass milk, 2 boiled eggs and 1 banana">Milk, eggs, banana</button>
+          <button type="button" class="chip" data-example="rajma chawal for lunch, approximately one medium bowl">Rajma chawal</button>
+        </div>
+        <div class="inline">
+          <button type="button" class="btn" id="btn-analyze-text">Analyze meal</button>
+          <button type="button" class="btn secondary" id="btn-voice" title="Speak what you ate">{{ icons.icon('mic') }} Speak</button>
+          <span class="hint" id="voice-status"></span>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="tab-photo">
+        <label class="dropzone" for="ai-image" id="dropzone">
+          <input type="file" id="ai-image" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" capture="environment">
+          <span id="dropzone-text">Tap to take or choose a photo of your plate</span>
+          <img id="ai-preview" class="preview-img hidden" alt="Food preview">
+        </label>
+        <div class="field" style="margin-top:12px">
+          <label for="ai-hint">Optional context (helps the AI)</label>
+          <input type="text" id="ai-hint" maxlength="300" placeholder="e.g. homemade, 1 tsp ghee used, 3 rotis in the plate">
+        </div>
+        <button type="button" class="btn" id="btn-analyze-image">Analyze photo</button>
+        <p class="hint">A photo can't measure exact weight or hidden oil/ghee. We show estimates as ranges and let you correct them.</p>
+      </div>
+
+      <div class="tab-panel" id="tab-manual">
+        <div class="field">
+          <label for="manual-search">Search the Indian food database</label>
+          <input type="search" id="manual-search" placeholder="Search roti, dal tadka, idli, paneer, poha, samosa…" autocomplete="off">
+          <div class="hint">Values are per 100 g from curated composition tables. Raw and cooked foods are separate entries.</div>
+        </div>
+        <div class="search-fallback">
+          <span class="hint">Can't find it?</span>
+          <button type="button" class="btn small" data-goto-tab="describe">Describe it instead</button>
+          <button type="button" class="btn secondary small" data-goto-tab="photo">Add a photo</button>
+          <button type="button" class="btn ghost small" id="toggle-custom">Add a custom food</button>
+        </div>
+        <div class="food-results" id="manual-results"></div>
+        <div id="manual-selected" class="hidden" style="margin-top:12px">
+          <div class="result-item">
+            <div class="inline" style="justify-content:space-between">
+              <strong id="ms-name"></strong>
+              <button type="button" class="btn ghost small" id="ms-clear">Change</button>
+            </div>
+            <div class="hint" id="ms-info"></div>
+            <div class="grid-3" style="margin-top:10px">
+              <div>
+                <label for="ms-quantity">Quantity</label>
+                <input type="number" id="ms-quantity" value="1" min="0.05" step="0.05" inputmode="decimal">
+              </div>
+              <div>
+                <label for="ms-unit">Unit</label>
+                <select id="ms-unit"></select>
+              </div>
+              <div>
+                <label for="ms-grams">Or grams</label>
+                <input type="number" id="ms-grams" min="1" max="5000" step="1" placeholder="grams" inputmode="decimal">
+              </div>
+            </div>
+            <div class="hint" id="ms-preview" style="margin-top:8px"></div>
+            <button type="button" class="btn" id="ms-add" style="margin-top:10px">Add to log</button>
+          </div>
+        </div>
+        <div id="custom-food" class="hidden" style="margin-top:10px">
+          <div class="grid-2">
+            <div class="field"><label for="cf-name">Food name</label><input type="text" id="cf-name" maxlength="100" placeholder="e.g. Homemade besan ladoo"></div>
+            <div class="field"><label for="cf-grams">Portion (g)</label><input type="number" id="cf-grams" min="1" max="5000" value="100" inputmode="decimal"></div>
+          </div>
+          <p class="hint" style="margin-bottom:6px">Nutrition for the whole portion you ate (not per 100 g):</p>
+          <div class="grid-4">
+            <div class="field"><label for="cf-kcal">Calories (kcal)</label><input type="number" id="cf-kcal" min="0" step="1" inputmode="decimal" placeholder="required"></div>
+            <div class="field"><label for="cf-protein">Protein (g)</label><input type="number" id="cf-protein" min="0" step="0.1" inputmode="decimal"></div>
+            <div class="field"><label for="cf-carbs">Carbs (g)</label><input type="number" id="cf-carbs" min="0" step="0.1" inputmode="decimal"></div>
+            <div class="field"><label for="cf-fat">Fat (g)</label><input type="number" id="cf-fat" min="0" step="0.1" inputmode="decimal"></div>
+          </div>
+          <div class="field" style="max-width:220px"><label for="cf-fiber">Fibre (g)</label><input type="number" id="cf-fiber" min="0" step="0.1" inputmode="decimal"></div>
+          <button type="button" class="btn secondary" id="cf-add">Add custom food</button>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="tab-recent">
+        <div id="recent-list"><div class="loading-box"><span class="spinner"></span> Loading your recent foods…</div></div>
+        <p class="hint">Tap a food to log it again to the selected meal and date. If this list is empty, describe your meal or search the food database instead.</p>
+      </div>
+
+      <div id="ai-loading" class="loading-box hidden" style="margin-top:14px"><span class="spinner"></span><span id="ai-loading-text">Analyzing your meal…</span></div>
+      <div id="ai-error" class="alert error hidden" style="margin-top:14px"></div>
+
+      <div id="ai-result" class="hidden" style="margin-top:16px">
+        <div class="card-head">
+          <h3>Review &amp; correct</h3>
+          <span class="badge" id="ai-confidence"></span>
+        </div>
+        <p id="ai-summary" class="muted" style="font-size:.85rem"></p>
+        <div class="alert info" id="ai-disclaimer" style="font-size:.78rem"></div>
+        <div class="result-items" id="ai-items"></div>
+        <div id="ai-questions" class="alert warn hidden" style="font-size:.8rem"></div>
+        <div class="form-actions" style="margin-top:6px">
+          <button type="button" class="btn" id="ai-confirm">Add to log</button>
+          <button type="button" class="btn ghost" id="ai-discard">Discard</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="edit-modal" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="edit-title">Edit entry</h2>
+      <button class="icon-btn" type="button" data-close-modal aria-label="Close">{{ icons.icon('x') }}</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="edit-id">
+      <div class="field"><label for="edit-name">Food name</label><input type="text" id="edit-name" maxlength="120"></div>
+      <div class="grid-2">
+        <div class="field"><label for="edit-grams">Portion (g)</label><input type="number" id="edit-grams" min="1" max="5000" step="0.1" inputmode="decimal"></div>
+        <div class="field"><label for="edit-meal">Meal</label>
+          <select id="edit-meal">
+            <option value="breakfast">Breakfast</option><option value="lunch">Lunch</option>
+            <option value="snacks">Evening snacks</option><option value="dinner">Dinner</option><option value="other">Other</option>
+          </select>
+        </div>
+      </div>
+      <div class="field"><label for="edit-date">Date</label><input type="date" id="edit-date" max="{{ today }}"></div>
+      <div class="hint" id="edit-hint">Changing grams recalculates nutrition from the food database (or scales the original estimate).</div>
+      <div class="form-actions">
+        <button type="button" class="btn" id="edit-save">Save changes</button>
+        <button type="button" class="btn ghost" data-close-modal>Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>

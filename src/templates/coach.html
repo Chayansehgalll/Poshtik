@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as icons %}
+{% block title %}AI nutrition coach{% endblock %}
+{% block body_class %}coach-page{% endblock %}
+{% block page_title %}Nutrition coach{% endblock %}
+{% block page_sub %}Answers use your real profile, today’s log and recent trend{% endblock %}
+{% block content %}
+<div class="coach-layout">
+  <section class="card coach-chat-card">
+    <div class="card-head">
+      <h2>Ask about your diet</h2>
+      <div class="inline">
+        <span class="badge green">Uses your logged data</span>
+        <button class="btn ghost small" type="button" id="coach-reset" {{ 'disabled' if not messages else '' }}>{{ icons.icon('trash') }} Reset chat</button>
+      </div>
+    </div>
+    {% if not configured %}
+      <div class="alert warn">AI features are not configured on this server. Add <code>GEMINI_API_KEY</code> to your environment and restart.</div>
+    {% endif %}
+    <div class="chat" id="coach-chat" aria-live="polite">
+      {% if not messages %}
+      <div class="msg assistant">Namaste! I am your nutrition coach and I can only help with food, diet, and your logged meals. I can look at your recent logs and targets. Ask me things like “Why was my lunch so high in calories?”, “How can I add more protein with Indian foods?”, or “What should I eat for dinner with what’s left today?” I use your logged data, and I won’t diagnose or prescribe — for medical conditions please see a registered dietitian or doctor.</div>
+      {% endif %}
+      {% for m in messages %}
+      <div class="msg {{ m.role }}">{{ m.content|coach_text }}</div>
+      {% endfor %}
+    </div>
+    <div class="chips" id="coach-chips">
+      <button type="button" class="chip">How can I improve protein with Indian foods?</button>
+      <button type="button" class="chip">What should I eat for dinner with my remaining calories?</button>
+      <button type="button" class="chip">Where might my fibre intake be falling short?</button>
+      <button type="button" class="chip">Explain why my meal was high in calories</button>
+    </div>
+    <form class="chat-input" id="coach-form">
+      <label class="sr-only" for="coach-q">Your question</label>
+      <input type="text" id="coach-q" maxlength="1500" placeholder="Ask about your diet…" autocomplete="off" required>
+      <button class="btn" type="submit" id="coach-send" {{ 'disabled' if not configured else '' }}>{{ icons.icon('send') }} Ask</button>
+    </form>
+    <p class="hint coach-hint">Nutrition-only assistant: it will politely decline unrelated requests. The coach can make mistakes and cannot diagnose deficiencies. Food logs are estimates. Never use it as a substitute for medical care.</p>
+  </section>
+  <div class="stack coach-side">
+    <section class="card">
+      <div class="card-head"><h2>What the coach sees</h2></div>
+      <div class="mini-list">
+        <div class="mini-item"><span>Goal</span><b>{{ targets.goal_label }}</b></div>
+        <div class="mini-item"><span>Daily target</span><b>{{ targets.calorie_target|n0 }} kcal</b></div>
+        <div class="mini-item"><span>Protein target</span><b>{{ targets.targets.protein_g|n0 }} g</b></div>
+        <div class="mini-item"><span>Weight trend</span><b>{{ targets.weight_kg|n1 }} kg (current)</b></div>
+        <div class="mini-item"><span>Diet preference</span><b>{{ (profile.diet_preference or 'not set')|capitalize }}</b></div>
+        <div class="mini-item"><span>Allergies</span><b>{{ profile.allergies or 'none listed' }}</b></div>
+      </div>
+      <p class="hint" style="margin-top:8px">Your last 7 days of logs and weight trend are sent to Gemini to answer your question. Individual questions and replies are saved in your account so you can refer back; deleting your account removes them.</p>
+    </section>
+    <section class="card">
+      <h3>Not medical advice</h3>
+      <p class="muted" style="font-size:.86rem">If you are pregnant, breastfeeding, under 18, have a history of an eating disorder, or have a medical condition, discuss any changes with a qualified professional. We don’t recommend very-low-calorie diets, compensatory starvation or over-exercise.</p>
+    </section>
+  </div>
+</div>
+{% endblock %}

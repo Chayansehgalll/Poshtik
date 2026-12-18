@@ -1,0 +1,225 @@
+{% extends 'base.html' %}
+{% set hide_shell = true %}
+{% block title %}{{ 'Profile & settings' if edit_mode else 'Set up your profile' }}{% endblock %}
+{% block bare_content %}
+<div class="onboard-wrap">
+  <div class="inline" style="justify-content:space-between;margin-bottom:16px">
+    <a class="brand" href="{{ url_for('dashboard.home') if edit_mode else url_for('auth.landing') }}"><span class="brand-mark">🍛</span><span>{{ app_name }}<small>India-first nutrition</small></span></a>
+    <span class="inline">
+      {% if edit_mode %}<a class="btn ghost small" href="{{ url_for('dashboard.home') }}">Back to dashboard</a>
+      {% else %}<form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn ghost small" type="submit">Sign out</button></form>{% endif %}
+    </span>
+  </div>
+
+  {% if edit_mode and preview %}
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-head"><h2>Current targets</h2><span class="badge green">{{ preview.goal_label }}</span></div>
+    <div class="stat-grid">
+      <div class="stat"><div class="s-label">Calories</div><div class="s-val">{{ preview.calorie_target|n0 }}</div><div class="s-sub">BMR {{ preview.bmr|n0 }} · TDEE {{ preview.tdee|n0 }}</div></div>
+      <div class="stat"><div class="s-label">Protein</div><div class="s-val">{{ preview.targets.protein_g|n0 }} g</div><div class="s-sub">{{ preview.protein_per_kg }} g/kg</div></div>
+      <div class="stat"><div class="s-label">Carbs</div><div class="s-val">{{ preview.targets.carbs_g|n0 }} g</div><div class="s-sub">Fat {{ preview.targets.fat_g|n0 }} g</div></div>
+      <div class="stat"><div class="s-label">Fibre / water</div><div class="s-val">{{ preview.targets.fiber_g|n0 }} g</div><div class="s-sub">{{ preview.targets.water_ml|n0 }} ml water</div></div>
+    </div>
+    {% for w in preview.warnings %}<div class="alert warn" style="margin-top:12px">{{ w }}</div>{% endfor %}
+    <p class="hint" style="margin-top:8px">BMR (Mifflin-St Jeor) and TDEE are estimates. Weight-change projections use the approximate 7,700 kcal/kg figure and are not guarantees. Targets update as your 7-day weight trend changes.</p>
+  </div>
+  {% endif %}
+
+  <div class="onboard-card {{ 'edit-mode' if edit_mode else '' }}" id="onboard-card">
+    {% if not edit_mode %}
+    <h1 style="font-size:1.5rem">Let’s personalise your nutrition</h1>
+    <p class="muted" style="margin-bottom:14px">Step <span id="ob-current">1</span> of 4 — only the basics are required; optional questions can be skipped.</p>
+    <div class="progress-steps" id="ob-progress"><span class="done"></span><span></span><span></span><span></span></div>
+    {% else %}
+    <h1 style="font-size:1.5rem">Profile, goals &amp; preferences</h1>
+    <p class="muted">Change anything below. Saving recalculates your targets.</p>
+    {% endif %}
+
+    {% if errors %}
+    <div class="alert error" role="alert"><strong>Please fix the following:</strong><ul style="margin:6px 0 0;padding-left:18px">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('onboarding.onboarding') }}" id="onboard-form" novalidate>
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+
+      <section class="ob-step active" data-step="1">
+        <h2>About you</h2>
+        <p class="muted" style="font-size:.86rem">Used for energy estimation (Mifflin-St Jeor) and age/sex-specific nutrient references.</p>
+        <div class="field"><label for="ob-name">Name</label><input id="ob-name" type="text" name="name" value="{{ user.name if user else '' }}" maxlength="80" autocomplete="name"></div>
+        <div class="grid-2">
+          <div class="field"><label for="ob-dob">Date of birth</label><input id="ob-dob" type="date" name="dob" value="{{ profile.dob or '' }}" max="{{ today }}"></div>
+          <div class="field"><label for="ob-age">Or age (years)</label><input id="ob-age" type="number" name="age" min="13" max="100" value="{{ profile.age or '' }}" inputmode="numeric" placeholder="e.g. 28"></div>
+        </div>
+        <div class="field">
+          <label>Biological sex <span class="hint" style="display:inline">(needed for energy equations and reference values)</span></label>
+          <div class="choice-grid three">
+            <label class="choice"><input type="radio" name="sex" value="male" {{ 'checked' if profile.sex == 'male' else '' }}>Male</label>
+            <label class="choice"><input type="radio" name="sex" value="female" {{ 'checked' if profile.sex == 'female' else '' }}>Female</label>
+            <label class="choice"><input type="radio" name="sex" value="other" {{ 'checked' if profile.sex == 'other' else '' }}>Other / prefer not to say<small>Uses midpoint constants</small></label>
+          </div>
+        </div>
+        <div class="field">
+          <label>Height</label>
+          <div class="inline" style="margin-bottom:8px">
+            <label class="check"><input type="radio" name="height_unit" value="cm" {{ 'checked' if not profile.height_ft }}>Centimetres</label>
+            <label class="check"><input type="radio" name="height_unit" value="ft" {{ 'checked' if profile.height_ft }}>Feet &amp; inches</label>
+          </div>
+          <div id="height-cm-wrap" class="grid-2">
+            <input type="number" name="height_cm" id="ob-height-cm" min="100" max="230" step="0.1" value="{{ profile.height_cm or '' }}" placeholder="e.g. 170 cm" inputmode="decimal" aria-label="Height in cm">
+          </div>
+          <div id="height-ft-wrap" class="hidden grid-2">
+            <input type="number" name="height_ft" id="ob-height-ft" min="3" max="7" step="1" value="{{ profile.height_ft or '' }}" placeholder="Feet (e.g. 5)" inputmode="numeric" aria-label="Height feet">
+            <input type="number" name="height_in" id="ob-height-in" min="0" max="11" step="0.5" value="{{ profile.height_in or '' }}" placeholder="Inches (e.g. 7)" inputmode="decimal" aria-label="Height inches">
+          </div>
+          <div class="hint">100–230 cm. Supported: metric or feet/inches.</div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label for="ob-weight">Current weight (kg)</label><input id="ob-weight" type="number" name="weight_kg" step="0.1" min="25" max="350" value="{{ profile.weight_kg or '' }}" required inputmode="decimal" placeholder="e.g. 72.5"></div>
+          <div class="field"><label for="ob-target">Target weight (kg)</label><input id="ob-target" type="number" name="target_weight_kg" step="0.1" min="25" max="350" value="{{ profile.target_weight_kg or '' }}" inputmode="decimal" placeholder="e.g. 65"></div>
+        </div>
+      </section>
+
+      <section class="ob-step" data-step="2">
+        <h2>Your primary goal</h2>
+        <div class="field">
+          <div class="choice-grid">
+            <label class="choice"><input type="radio" name="goal" value="lose" {{ 'checked' if profile.goal == 'lose' else '' }}>Lose weight<small>Calorie deficit, high protein</small></label>
+            <label class="choice"><input type="radio" name="goal" value="gain" {{ 'checked' if profile.goal in (none, '') or profile.goal == 'gain' else '' }}>Gain weight<small>Calorie surplus</small></label>
+            <label class="choice"><input type="radio" name="goal" value="maintain" {{ 'checked' if profile.goal == 'maintain' else '' }}>Maintain weight<small>Eat at estimated maintenance</small></label>
+            <label class="choice"><input type="radio" name="goal" value="muscle" {{ 'checked' if profile.goal == 'muscle' else '' }}>Build muscle<small>Moderate surplus, high protein</small></label>
+            <label class="choice"><input type="radio" name="goal" value="recomp" {{ 'checked' if profile.goal == 'recomp' else '' }}>Lose fat while preserving/building muscle<small>Small deficit, high protein</small></label>
+          </div>
+        </div>
+        <div class="field" id="rate-field">
+          <label>Desired weekly rate (kg per week)</label>
+          <div class="rate-row" id="rate-pills">
+            <label class="rate-pill" data-for="lose"><input type="radio" name="rate_choice" value="0.25">0.25 · slower</label>
+            <label class="rate-pill" data-for="lose"><input type="radio" name="rate_choice" value="0.5">0.5 · steady</label>
+            <label class="rate-pill" data-for="lose"><input type="radio" name="rate_choice" value="0.75">0.75 · default</label>
+            <label class="rate-pill" data-for="lose"><input type="radio" name="rate_choice" value="1">1.0 · faster</label>
+            <label class="rate-pill" data-for="gain"><input type="radio" name="rate_choice" value="0.25">0.25 · lean gain</label>
+            <label class="rate-pill" data-for="gain"><input type="radio" name="rate_choice" value="0.5">0.5 · faster</label>
+          </div>
+          <div class="inline" style="margin-top:8px">
+            <input type="number" name="rate_kg_per_week" id="ob-rate" step="0.05" min="0.05" max="1.5" value="{{ profile.rate_kg_per_week if profile.rate_kg_per_week is defined and profile.rate_kg_per_week is not none else 0.75 }}" style="max-width:170px" inputmode="decimal" aria-label="Custom weekly rate in kg">
+            <span class="hint">kg/week — you can enter a custom value.</span>
+          </div>
+          <div class="alert warn hidden" id="rate-warning" style="margin-top:10px"></div>
+          <div class="hint">Default for weight loss is 0.75 kg/week. Aggressive rates are flagged and calorie targets are never set below safe minimums. For people under 18, weight-loss rates are capped at 0.25 kg/week.</div>
+        </div>
+        <div class="alert info">Weight-change timelines use the approximate 7,700 kcal/kg figure. Real progress varies with water, glycogen, adherence and metabolism — nobody can predict it exactly.</div>
+      </section>
+
+      <section class="ob-step" data-step="3">
+        <h2>Activity &amp; food preferences</h2>
+        <div class="field">
+          <label>Activity level</label>
+          {% set acts = [('sedentary','Sedentary','Little or no exercise, desk job'),('light','Lightly active','Exercise 1–3 days/week'),('moderate','Moderately active','Exercise 3–5 days/week'),('very','Very active','Exercise 6–7 days/week'),('extra','Extremely active','Physical job or twice-daily training')] %}
+          <div class="choice-grid">
+            {% for val, lab, sub in acts %}
+            <label class="choice"><input type="radio" name="activity_level" value="{{ val }}" {{ 'checked' if profile.activity_level == val or (not profile.activity_level and val == 'sedentary') else '' }}>{{ lab }}<small>{{ sub }}</small></label>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label for="ob-exfreq">Exercise frequency</label>
+            <select id="ob-exfreq" name="exercise_frequency">
+              <option value="">Prefer not to say</option>
+              {% for v in ['None', '1–2 days/week', '3–4 days/week', '5–6 days/week', 'Daily'] %}
+              <option value="{{ v }}" {{ 'selected' if profile.exercise_frequency == v else '' }}>{{ v }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field"><label for="ob-extype">Type of exercise <span class="hint" style="display:inline">(optional)</span></label><input id="ob-extype" type="text" name="exercise_type" maxlength="120" value="{{ profile.exercise_type or '' }}" placeholder="e.g. gym weights, walking, yoga"></div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label for="ob-steps">Average daily steps <span class="hint" style="display:inline">(optional)</span></label><input id="ob-steps" type="number" name="daily_steps" min="0" max="60000" value="{{ profile.daily_steps or '' }}" placeholder="e.g. 7000" inputmode="numeric"></div>
+          <div class="field"><label for="ob-meals">Meals per day</label>
+            <select id="ob-meals" name="meals_per_day">
+              {% for n in [2, 3, 4, 5, 6] %}<option value="{{ n }}" {{ 'selected' if (profile.meals_per_day or 3)|int == n else '' }}>{{ n }} meals</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Dietary preference</label>
+          {% set diets = [('vegetarian','Vegetarian','No egg, meat or fish'),('eggetarian','Eggetarian','Eggs + vegetarian'),('nonveg','Non-vegetarian','All foods'),('vegan','Vegan','No animal products')] %}
+          <div class="choice-grid">
+            {% for val, lab, sub in diets %}
+            <label class="choice"><input type="radio" name="diet_preference" value="{{ val }}" {{ 'checked' if profile.diet_preference == val or (not profile.diet_preference and val == 'vegetarian') else '' }}>{{ lab }}<small>{{ sub }}</small></label>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="field"><label for="ob-allergies">Food allergies or intolerances <span class="hint" style="display:inline">(optional)</span></label><input id="ob-allergies" type="text" name="allergies" maxlength="250" value="{{ profile.allergies or '' }}" placeholder="e.g. peanuts, lactose, gluten — comma separated"></div>
+        <div class="field">
+          <label>Favourite regional cuisines <span class="hint" style="display:inline">(optional — used for meal suggestions)</span></label>
+          <div class="choice-grid">
+            {% for val, lab in [('north','North Indian'),('south','South Indian'),('west','West Indian / Gujarati / Maharashtrian'),('east','East Indian / Bengali')] %}
+            <label class="choice"><input type="checkbox" name="cuisine_preferences" value="{{ val }}" {{ 'checked' if val in (profile.cuisine_preferences or '') else '' }}>{{ lab }}</label>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label for="ob-wake">Typical wake-up time <span class="hint" style="display:inline">(optional)</span></label><input id="ob-wake" type="time" name="wake_time" value="{{ profile.wake_time or '' }}"></div>
+          <div class="field"><label for="ob-sleep">Typical sleep time <span class="hint" style="display:inline">(optional)</span></label><input id="ob-sleep" type="time" name="sleep_time" value="{{ profile.sleep_time or '' }}"></div>
+        </div>
+      </section>
+
+      <section class="ob-step" data-step="4">
+        <h2>Health flags &amp; household measures</h2>
+        <p class="muted" style="font-size:.86rem">Optional. These help us show safer guidance; they are not used to diagnose anything.</p>
+        <label class="check"><input type="checkbox" name="flag_pregnancy" {{ 'checked' if profile.medical_flags and profile.medical_flags.pregnancy else '' }}> Pregnant</label>
+        <label class="check"><input type="checkbox" name="flag_breastfeeding" {{ 'checked' if profile.medical_flags and profile.medical_flags.breastfeeding else '' }}> Breastfeeding</label>
+        <label class="check"><input type="checkbox" name="flag_eating_disorder" {{ 'checked' if profile.medical_flags and profile.medical_flags.eating_disorder else '' }}> History of an eating disorder</label>
+        <label class="check"><input type="checkbox" name="flag_medical_condition" {{ 'checked' if profile.medical_flags and profile.medical_flags.medical_condition else '' }}> A medical condition that affects my diet (diabetes, PCOS, thyroid, kidney disease, etc.)</label>
+        <div class="alert info" style="margin-top:8px">If any apply, please use these targets with a qualified professional. We don’t provide aggressive weight-loss plans for minors.</div>
+        <div class="field" style="margin-top:14px">
+          <label>Your kitchen measures <span class="hint" style="display:inline">(optional — defaults are typical household sizes)</span></label>
+          <div class="grid-3">
+            <div><label for="ob-katori">1 katori (ml)</label><input id="ob-katori" type="number" name="katori_ml" min="30" max="1000" step="5" value="{{ profile.katori_ml or 150 }}" inputmode="numeric"></div>
+            <div><label for="ob-bowl">1 medium bowl (ml)</label><input id="ob-bowl" type="number" name="bowl_ml" min="30" max="2000" step="5" value="{{ profile.bowl_ml or 180 }}" inputmode="numeric"></div>
+            <div><label for="ob-glass">1 glass (ml)</label><input id="ob-glass" type="number" name="glass_ml" min="50" max="2000" step="5" value="{{ profile.glass_ml or 240 }}" inputmode="numeric"></div>
+          </div>
+          <div class="hint">Serving sizes vary between households. We use these for katori/bowl/glass conversions and tell you when a conversion is approximate.</div>
+        </div>
+        <div class="alert info">By saving you acknowledge that {{ app_name }} gives estimates for educational use, not medical advice or a diagnosis. You can export or delete your data at any time.</div>
+      </section>
+
+      {% if not edit_mode %}
+      <div class="form-actions" id="ob-nav" style="justify-content:space-between">
+        <button type="button" class="btn secondary" id="ob-back" disabled>Back</button>
+        <button type="button" class="btn" id="ob-next">Continue</button>
+        <button type="submit" class="btn hidden" id="ob-submit">Save &amp; see my targets</button>
+      </div>
+      {% else %}
+      <div class="form-actions"><button type="submit" class="btn">Save changes</button><a class="btn ghost" href="{{ url_for('dashboard.home') }}">Cancel</a></div>
+      {% endif %}
+    </form>
+  </div>
+
+  {% if settings_mode %}
+  <div class="card" style="margin-top:18px">
+    <div class="card-head"><h2>Export your data</h2><span class="badge">Yours to keep</span></div>
+    <div class="inline">
+      <a class="btn secondary small" href="{{ url_for('reports.export_meals') }}">Meals CSV</a>
+      <a class="btn secondary small" href="{{ url_for('reports.export_weight') }}">Weight CSV</a>
+      <a class="btn secondary small" href="{{ url_for('reports.export_report') }}">Weekly report CSV</a>
+      <a class="btn secondary small" href="{{ url_for('reports.export_data') }}">All data JSON</a>
+    </div>
+    <p class="hint" style="margin-top:8px">Exports include everything you logged, with nutrition estimates and sources.</p>
+  </div>
+  <div class="danger-zone" style="margin-top:18px">
+    <h2 style="font-size:1.05rem">Delete account</h2>
+    <p class="muted" style="font-size:.86rem">This permanently removes your profile, meals, water logs, weights, recipes, coach history and cached data. It cannot be undone. Export first if you want a copy.</p>
+    <form method="post" action="{{ url_for('settings.delete_account') }}" style="margin-top:10px" data-confirm="Delete your account and ALL health data permanently?">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <div class="grid-2" style="max-width:520px">
+        <div class="field"><label for="del-password">Confirm your password</label><input id="del-password" type="password" name="password" required autocomplete="current-password"></div>
+        <div class="field"><label for="del-confirm">Type DELETE</label><input id="del-confirm" type="text" name="confirm" required autocomplete="off" placeholder="DELETE"></div>
+      </div>
+      <button class="btn danger small" type="submit">Permanently delete account</button>
+    </form>
+  </div>
+  {% endif %}
+  <p class="hint" style="text-align:center;margin-top:18px">{{ app_name }} supports your health journey but does not replace a doctor or registered dietitian.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% set hide_shell = true %}
+{% block title %}{{ 'Create account' if mode == 'signup' else 'Sign in' }}{% endblock %}
+{% block bare_content %}
+<div class="auth-wrap">
+  <aside class="auth-aside">
+    <a class="brand" href="{{ url_for('auth.landing') }}">
+      <span class="brand-mark" style="background:rgba(255,255,255,.16);box-shadow:none">🍛</span>
+      <span>{{ app_name }}<small>India-first nutrition</small></span>
+    </a>
+    <div>
+      <h1>Nutrition that speaks Indian food.</h1>
+      <p>Track roti, dal tadka, idli, sambar, paneer bhurji and homemade sabzi the way they are actually cooked — including the ghee in the tadka.</p>
+      <div class="auth-points">
+        <div><span>📷</span><div><b>Photo &amp; text logging</b>Snap a thali or type “2 rotis, 1 katori dal”. Correct portions, oil and ghee before saving.</div></div>
+        <div><span>🧮</span><div><b>Honest science</b>Mifflin-St Jeor BMR, transparent activity factors, ICMR-NIN micronutrient references, clear estimate ranges.</div></div>
+        <div><span>🥗</span><div><b>Built for Indian kitchens</b>Katori, bowl, glass and roti units; raw vs cooked; regional dishes; vegetarian and non-veg preferences.</div></div>
+      </div>
+    </div>
+    <p style="font-size:.78rem;color:rgba(255,255,255,.62)">Educational tool, not medical advice. Food values are estimates; consult a registered dietitian for personalised clinical nutrition.</p>
+  </aside>
+  <main class="auth-main">
+    <div class="auth-card">
+      <h2>{{ 'Create your account' if mode == 'signup' else 'Welcome back' }}</h2>
+      <p class="muted">{{ 'A few questions about you and your goal — then start logging.' if mode == 'signup' else 'Sign in to see today’s nutrition.' }}</p>
+      {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
+      <form method="post" novalidate>
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        {% if mode == 'signup' %}
+        <div class="field"><label for="name">Name</label><input id="name" type="text" name="name" value="{{ name|default('') }}" autocomplete="name" required maxlength="80"></div>
+        {% endif %}
+        <div class="field"><label for="email">Email</label><input id="email" type="email" name="email" value="{{ email|default('') }}" autocomplete="email" required maxlength="160"></div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" type="password" name="password" autocomplete="{{ 'new-password' if mode == 'signup' else 'current-password' }}" required minlength="8">
+          {% if mode == 'signup' %}<div class="hint">At least 8 characters. Your health data stays tied to your account.</div>{% endif %}
+        </div>
+        <button class="btn block" type="submit">{{ 'Create account' if mode == 'signup' else 'Sign in' }}</button>
+      </form>
+      <p style="margin-top:16px;font-size:.86rem" class="muted">
+        {% if mode == 'signup' %}Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a>
+        {% else %}New to {{ app_name }}? <a href="{{ url_for('auth.signup') }}">Create an account</a>{% endif %}
+      </p>
+    </div>
+  </main>
+</div>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% set hide_shell = true %}
+{% block title %}India-first calorie & nutrition tracker{% endblock %}
+{% block bare_content %}
+<div class="landing-hero">
+  <div class="landing-wrap">
+    <div class="landing-nav">
+      <span class="brand"><span class="brand-mark">🍛</span><span>{{ app_name }}<small>India-first nutrition</small></span></span>
+      <span class="inline"><a class="btn ghost" href="{{ url_for('auth.login') }}">Sign in</a><a class="btn" href="{{ url_for('auth.signup') }}">Get started</a></span>
+    </div>
+    <span class="badge green" style="margin-bottom:12px">Built for Indian kitchens, not Western food tables</span>
+    <h1>Log Indian food the way you actually eat it.</h1>
+    <p class="lead">Photo, voice or natural text logging. Understands katori, roti and bowl sizes, raw vs cooked weights, tadka ghee and regional dishes. Science-based targets, transparent estimates.</p>
+    <div class="inline" style="margin-top:18px">
+      <a class="btn" href="{{ url_for('auth.signup') }}">Start tracking free</a>
+      <a class="btn secondary" href="{{ url_for('auth.login') }}">I already have an account</a>
+    </div>
+  </div>
+</div>
+<div class="landing-wrap" style="padding-bottom:60px">
+  <div class="feature-grid">
+    <div class="feature"><div class="fi">📷</div><h3>Photo &amp; natural-language logging</h3><p class="muted">Gemini identifies each item in a thali, estimates portions, and flags hidden oil, ghee and cream. You review and correct before saving.</p></div>
+    <div class="feature"><div class="fi">🍲</div><h3>Indian food intelligence</h3><p class="muted">Roti with or without ghee, dal tadka, masala dosa, dhokla, rajma, kadhi, lassi and more — with regional names and raw/cooked states kept separate.</p></div>
+    <div class="feature"><div class="fi">🧮</div><h3>Transparent nutrition science</h3><p class="muted">Mifflin-St Jeor BMR, activity-adjusted TDEE, goal-based macros, ICMR-NIN micronutrient references, and safety floors for aggressive targets.</p></div>
+    <div class="feature"><div class="fi">⚖️</div><h3>Weight trends, not noise</h3><p class="muted">Daily logs, 7-day rolling average, weekly and monthly changes, estimated time to target, plus weekly reports that reason over trends.</p></div>
+    <div class="feature"><div class="fi">🥘</div><h3>Recipes that calculate themselves</h3><p class="muted">Add paneer, onion, tomato and 5 g oil — get total weight, per-100 g and per-serving nutrition, then log the exact portion you ate.</p></div>
+    <div class="feature"><div class="fi">🧠</div><h3>Coach, meal ideas &amp; reports</h3><p class="muted">A coach that uses your real logs, Indian meal suggestions for your remaining calories, weekly meal plans and grocery lists, CSV exports.</p></div>
+  </div>
+  <p class="hint" style="margin-top:24px">{{ app_name }} is an educational estimation tool, not a medical device. It does not diagnose deficiencies or prescribe treatment. Consult a registered dietitian or doctor for medical nutrition advice.</p>
+</div>
+{% endblock %}

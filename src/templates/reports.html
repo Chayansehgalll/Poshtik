@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as icons %}
+{% block title %}Reports & insights{% endblock %}
+{% block page_title %}Weekly report &amp; insights{% endblock %}
+{% block page_sub %}{{ report.start_date }} to {{ report.end_date }}{% endblock %}
+{% block content %}
+<div class="stack">
+  <div class="inline" style="justify-content:space-between">
+    <div class="date-nav">
+      <a class="btn secondary small" href="{{ url_for('reports.reports_page', end=prev_end) }}">{{ icons.icon('arrow-left') }} Previous week</a>
+      {% if next_end != end %}<a class="btn secondary small" href="{{ url_for('reports.reports_page', end=next_end) }}">Next week {{ icons.icon('arrow-right') }}</a>{% endif %}
+    </div>
+    <div class="inline">
+      <a class="btn secondary small" href="{{ url_for('reports.export_report', end=end) }}">{{ icons.icon('download') }} Report CSV</a>
+      <a class="btn secondary small" href="{{ url_for('reports.export_meals') }}">{{ icons.icon('download') }} Meals CSV</a>
+    </div>
+  </div>
+
+  <div class="stat-grid">
+    <div class="stat"><div class="s-label">Consistency score</div><div class="s-val">{{ report.consistency_score }}<small style="font-size:.8rem">/100</small></div><div class="s-sub">{{ report.logged_days }} of 7 days logged</div></div>
+    <div class="stat"><div class="s-label">Avg calories</div><div class="s-val">{{ report.avg.kcal|n0 }}</div><div class="s-sub">target {{ report.targets.calorie_target|n0 }} kcal</div></div>
+    <div class="stat"><div class="s-label">Weight change</div><div class="s-val">{{ ('%+.2f'|format(report.weight_change)) ~ ' kg' if report.weight_change is not none else '—' }}</div><div class="s-sub">7-day trend {{ report.weight_trend|n1 if report.weight_trend else '—' }} kg</div></div>
+    <div class="stat"><div class="s-label">Gaps flagged</div><div class="s-val">{{ report.gaps|length }}</div><div class="s-sub">from logged foods only</div></div>
+  </div>
+
+  <div class="two-col">
+    <section class="card">
+      <div class="card-head"><h2>Daily calories vs target</h2></div>
+      {% if report.logged_days %}
+      <div class="chart-box"><canvas id="report-chart" role="img" aria-label="Daily calorie intake compared to target"></canvas></div>
+      {% else %}<div class="empty">Log meals on a few days to see this chart.</div>{% endif %}
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>Averages vs targets</h2><span class="badge">{{ report.logged_days }} logged day{{ '' if report.logged_days == 1 else 's' }}</span></div>
+      {% set t = report.targets.targets %}
+      {% for label, key, unit in [('Calories','kcal','kcal'),('Protein','protein_g','g'),('Carbohydrates','carbs_g','g'),('Fat','fat_g','g'),('Fibre','fiber_g','g')] %}
+        {% set val = report.avg[key] %}
+        {% set tgt = t[key] %}
+        {% set p = (val / tgt * 100) if tgt else 0 %}
+        <div class="macro" style="margin-bottom:10px">
+          <span class="mname">{{ label }}</span><span class="mval">{{ val|n1 }} / {{ tgt|n0 }} {{ unit }} · {{ p|n0 }}%</span>
+          <div class="bar {{ 'over' if p > 110 else '' }}"><span style="width: {{ [p, 100]|min }}%; background: var(--{{ 'protein' if key == 'protein_g' else 'carbs' if key == 'carbs_g' else 'fat' if key == 'fat_g' else 'fiber' if key == 'fiber_g' else 'brand' }})"></span></div>
+        </div>
+      {% endfor %}
+      {% if report.logged_days == 0 %}<div class="alert info">No meals logged this week, so averages are not shown. Consistency score is 0 until you log.</div>{% endif %}
+    </section>
+  </div>
+
+  <div class="two-col">
+    <section class="card">
+      <div class="card-head"><h2>Progress vs plan</h2><span class="badge green">{{ report.targets.goal_label }}</span></div>
+      {% if report.targets.goal in ('lose','gain') %}
+        <p>Planned rate: <strong>{{ report.targets.requested_rate_kg_week }} kg/week</strong>. Effective target rate: <strong>{{ report.targets.effective_rate_kg_week }} kg/week</strong>.</p>
+        <p class="muted" style="font-size:.86rem">Estimated weekly deficit/surplus: <strong>{{ report.targets.daily_delta_kcal }} kcal/day</strong> (approx.).</p>
+      {% endif %}
+      {% if report.weight_change is not none %}
+        <p>This week’s scale change: <strong>{{ '%+.2f'|format(report.weight_change) }} kg</strong>. For a goal of {{ report.targets.goal_label|lower }}, a single week can be misleading — water, salt and glycogen can easily move the scale by 0.5–1.5 kg.</p>
+      {% else %}
+        <p class="muted">Not enough weight entries this week to compare against your plan.</p>
+      {% endif %}
+      {% if report.gaps %}
+      <h3 style="margin-top:14px">Nutritional gaps</h3>
+      <div class="mini-list">
+        {% for g in report.gaps %}
+        <div class="mini-item"><span>{{ g.nutrient }} <span class="muted">(avg {{ g.avg }} / {{ g.target }}{% if g.unit %} {{ g.unit }}{% endif %})</span></span><span class="badge warn">{{ g.pct }}%</span></div>
+        {% endfor %}
+      </div>
+      <p class="hint" style="margin-top:8px">These are gaps in logged intake, not diagnosed deficiencies. Foods missing micronutrient data can also make totals look lower.</p>
+      {% endif %}
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>Suggestions for next week</h2></div>
+      {% if report.suggestions %}
+      <ul class="step-list">{% for s in report.suggestions %}<li>{{ s }}</li>{% endfor %}</ul>
+      {% else %}<div class="empty">Log a few days and suggestions will appear here.</div>{% endif %}
+      <div class="alert info" style="margin-top:12px">{{ report.disclaimer }}</div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="card-head"><h2>Last 30 days insights</h2><span class="badge">{{ insights.days_logged if insights.has_data else 0 }} days logged</span></div>
+    {% if insights.has_data %}
+    <div class="two-col">
+      <div>
+        <h3>Most consumed foods</h3>
+        <div class="mini-list">
+          {% for f in insights.most_consumed[:8] %}
+          <div class="mini-item"><span>{{ f.name }}</span><span class="muted">{{ f.count }}× · {{ f.kcal|n0 }} kcal total</span></div>
+          {% endfor %}
+        </div>
+        <h3 style="margin-top:16px">Highest-calorie entries</h3>
+        <div class="mini-list">
+          {% for e in insights.highest_calorie %}
+          <div class="mini-item"><span>{{ e.name }} <span class="muted">{{ e.log_date }}</span></span><span class="badge orange">{{ e.kcal|n0 }} kcal</span></div>
+          {% endfor %}
+        </div>
+      </div>
+      <div>
+        <h3>Average per logged day</h3>
+        <div class="mini-list">
+          {% for k, label in [('kcal','Calories'),('protein_g','Protein'),('carbs_g','Carbs'),('fat_g','Fat'),('fiber_g','Fibre')] %}
+          <div class="mini-item"><span>{{ label }}</span><b>{{ insights.avg_per_logged_day[k] }}{% if k != 'kcal' %} g{% endif %}</b></div>
+          {% endfor %}
+        </div>
+        <p class="hint" style="margin-top:8px">{{ insights.disclaimer }}</p>
+      </div>
+    </div>
+    {% else %}
+    <div class="empty">Log meals to unlock insights about your eating patterns.</div>
+    {% endif %}
+  </section>
+  <p class="hint">{{ report.disclaimer }}</p>
+</div>
+<script id="report-data" type="application/json">{{ {'days': report.days, 'target': report.targets.calorie_target}|tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>{% endblock %}

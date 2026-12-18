@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as icons %}
+{% block title %}New recipe{% endblock %}
+{% block page_title %}Create a recipe{% endblock %}
+{% block page_sub %}Ingredients are saved with their raw/cooked state; nutrition is computed from quantities{% endblock %}
+{% block content %}
+{% if errors %}
+<div class="alert error" role="alert"><strong>Please fix:</strong><ul style="margin:6px 0 0;padding-left:18px">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+{% endif %}
+<form method="post" action="{{ url_for('recipes.new_recipe') }}" id="recipe-form" class="stack">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <section class="card">
+    <div class="grid-3">
+      <div class="field"><label for="r-name">Recipe name</label><input id="r-name" type="text" name="name" maxlength="120" required value="{{ form.get('name', '') if form else '' }}" placeholder="e.g. Paneer bhurji"></div>
+      <div class="field"><label for="r-servings">Servings (how many portions)</label><input id="r-servings" type="number" name="servings" min="0.25" max="100" step="0.25" value="{{ form.get('servings', '1') if form else '1' }}" inputmode="decimal"></div>
+      <div class="field"><label for="r-cooked">Final cooked weight (g) <span class="hint" style="display:inline">optional</span></label><input id="r-cooked" type="number" name="cooked_weight_g" min="1" step="1" value="{{ form.get('cooked_weight_g', '') if form else '' }}" placeholder="leave blank to use raw sum" inputmode="decimal"></div>
+    </div>
+    <div class="field"><label for="r-notes">Notes <span class="hint" style="display:inline">optional</span></label><input id="r-notes" type="text" name="notes" maxlength="400" value="{{ form.get('notes', '') if form else '' }}" placeholder="e.g. family recipe, less oil"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Ingredients</h2><button type="button" class="btn secondary small" id="ing-add">{{ icons.icon('plus') }} Add ingredient</button></div>
+    <div class="ing-head" aria-hidden="true"><span>Ingredient (search database or custom)</span><span>Grams</span><span>State</span><span>kcal /100g</span><span>Protein</span><span>Carbs</span><span>Fat</span><span></span></div>
+    <div id="ing-rows"></div>
+    <p class="hint">Pick a database food to auto-fill verified per-100g values (including fibre and micronutrients). For custom ingredients, enter kcal and macros per 100 g. Enter raw weights as weighed before cooking; the raw/cooked state is stored for clarity.</p>
+    <datalist id="food-list">{% for f in foods %}<option value="{{ f.name }}" data-id="{{ f.id }}" label="{{ f.category }} · {{ f.nutrients.kcal }} kcal/100g"></option>{% endfor %}</datalist>
+  </section>
+
+  <div class="inline"><button class="btn" type="submit">Save recipe &amp; see nutrition</button><a class="btn ghost" href="{{ url_for('recipes.list_recipes') }}">Cancel</a></div>
+</form>
+<script id="foods-data" type="application/json">{{ foods|map(attribute='id')|list|tojson }}</script>
+<script id="recipe-foods" type="application/json">{{ foods|tojson }}</script>
+{% endblock %}

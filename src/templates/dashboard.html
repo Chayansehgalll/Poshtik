@@ -1,0 +1,243 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as icons %}
+{% block title %}Today{% endblock %}
+{% block page_title %}{{ 'Today' if is_today else d }}{% endblock %}
+{% block page_sub %}{{ summary.date }} · {{ targets.goal_label }}{% endblock %}
+{% block content %}
+{% set pct = (summary.calories_consumed / summary.calorie_target * 100) if summary.calorie_target else 0 %}
+{% set ring_pct = [pct, 100]|min %}
+<div class="dash-grid">
+  <div class="stack">
+    <section class="card">
+      <div class="hero">
+        <div class="ring-wrap" role="img" aria-label="{{ summary.calories_consumed }} of {{ summary.calorie_target }} kcal consumed">
+          <svg viewBox="0 0 100 100">
+            <circle class="ring-bg" cx="50" cy="50" r="42"/>
+            <circle class="ring-fg {{ 'over' if pct > 100 else '' }}" cx="50" cy="50" r="42"
+              stroke-dasharray="263.9" stroke-dashoffset="{{ 263.9 * (1 - ring_pct / 100) }}"/>
+          </svg>
+          <div class="ring-center">
+            <div class="big">{{ summary.calories_remaining|n0 if summary.calories_remaining >= 0 else summary.calories_over|n0 }}</div>
+            <div class="small">{{ 'kcal remaining' if summary.calories_remaining >= 0 else 'kcal over target' }}</div>
+          </div>
+        </div>
+        <div class="grow">
+          <div class="kpi-row">
+            <div class="kpi"><div class="klabel">Target</div><div class="kval">{{ summary.calorie_target|n0 }} <small>kcal</small></div></div>
+            <div class="kpi"><div class="klabel">Consumed</div><div class="kval">{{ summary.calories_consumed|n0 }} <small>kcal</small></div></div>
+            <div class="kpi"><div class="klabel">{{ 'Remaining' if summary.calories_remaining >= 0 else 'Over' }}</div><div class="kval">{{ (summary.calories_remaining if summary.calories_remaining >= 0 else summary.calories_over)|n0 }} <small>kcal</small></div></div>
+          </div>
+          <div class="macro-list">
+            {% for m in summary.macros if m.key in ('protein_g','carbs_g','fat_g','fiber_g') %}
+            {% set p = m.pct or 0 %}
+            <div class="macro">
+              <span class="mname">{{ m.label }}</span>
+              <span class="mval">{{ m.consumed|n0 }} / {{ m.target|n0 }} {{ m.unit }} · {{ p|n0 }}%</span>
+              <div class="bar {{ m.key|replace('_g','') }} {{ 'over' if p > 105 else '' }}"><span style="width: {{ [p, 100]|min }}%"></span></div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      <div class="quick-actions">
+        <button class="btn" type="button" data-open-add>{{ icons.icon('plus') }} Add food</button>
+        <button class="btn secondary" type="button" data-open-add data-meal="snacks">Add snack</button>
+        <a class="btn secondary" href="{{ url_for('dashboard.home', date=prev_d) }}">{{ icons.icon('arrow-left') }} Previous day</a>
+        {% if not is_today %}<a class="btn ghost" href="{{ url_for('dashboard.home', date=next_d) }}">Next day {{ icons.icon('arrow-right') }}</a>{% endif %}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Meals</h2>
+        <span class="muted" style="font-size:.8rem">{{ summary.entry_count }} item{{ '' if summary.entry_count == 1 else 's' }} logged</span>
+      </div>
+      {% if summary.entry_count == 0 %}
+        <div class="empty">
+          <span class="big-emoji">🍽️</span>
+          <strong>Nothing logged yet for {{ 'today' if is_today else 'this day' }}.</strong><br>
+          Describe a meal, snap a photo, or search Indian foods — it takes a few seconds.
+          <div style="margin-top:12px"><button class="btn" type="button" data-open-add>{{ icons.icon('plus') }} Log your first meal</button></div>
+        </div>
+      {% else %}
+        {% for meal in summary.meals %}
+        <div class="meal">
+          <div class="meal-head">
+            <h3>{{ meal.label }}</h3>
+            <span class="badge">{{ meal.entries|length }} item{{ '' if meal.entries|length == 1 else 's' }}</span>
+            <button class="btn ghost small" type="button" data-open-add data-meal="{{ meal.key }}">{{ icons.icon('plus') }} Add</button>
+            <span class="kcal">{{ meal.totals.kcal|n0 }} kcal</span>
+          </div>
+          {% if meal.entries %}
+            {% for e in meal.entries %}
+            <div class="entry">
+              <div class="entry-main">
+                <div class="entry-name">{{ e.name }}</div>
+                <div class="entry-meta">
+                  {% if e.grams %}{{ e.grams|n0 }} g · {% endif %}P {{ e.protein_g|n0 }} g · C {{ e.carbs_g|n0 }} g · F {{ e.fat_g|n0 }} g
+                  {% if e.source in ('text','photo') %}· <span class="badge orange">AI estimate</span>
+                  {% elif e.confidence == 'reference' %}· <span class="badge green">database</span>
+                  {% elif e.source == 'recipe' %}· <span class="badge blue">recipe</span>{% endif %}
+                </div>
+                {% if e.notes %}<div class="entry-meta" title="{{ e.notes }}">{{ e.notes[:110] }}{% if e.notes|length > 110 %}…{% endif %}</div>{% endif %}
+              </div>
+              <span class="entry-kcal">{{ e.kcal|n0 }} kcal</span>
+              <div class="entry-actions">
+                <button class="icon-btn" type="button" data-edit-entry
+                  data-id="{{ e.id }}" data-name="{{ e.name }}" data-grams="{{ e.grams or '' }}"
+                  data-meal="{{ e.meal_type }}" data-date="{{ e.log_date }}" aria-label="Edit {{ e.name }}">{{ icons.icon('edit') }}</button>
+                <button class="icon-btn" type="button" data-delete-entry="{{ e.id }}" data-name="{{ e.name }}" aria-label="Delete {{ e.name }}">{{ icons.icon('trash') }}</button>
+              </div>
+            </div>
+            {% endfor %}
+          {% else %}
+            <div class="empty" style="padding:10px 0;text-align:left">Nothing logged for {{ meal.label|lower }} yet.</div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Micronutrients &amp; more</h2>
+        <span class="badge" title="Nutrients are only shown when at least one logged food has data for them">Data coverage varies by food</span>
+      </div>
+
+      {% macro micro(st) %}
+      {% set t = st.target %}
+      {% set c = st.consumed %}
+      {% if t %}
+        {% set p = ((c / t) * 100) if t > 0 else 0 %}
+        <div class="micro {{ 'limit' if st.kind == 'limit' else '' }} {{ 'ok' if st.kind == 'limit' and p <= 100 else '' }}">
+          <div class="micro-top">
+            <span class="name">{{ st.label }} <span class="pct">{{ st.kind }}</span></span>
+            <span class="val">{{ c|n1 }} / {{ t|n1 }} {{ st.unit }}</span>
+          </div>
+          <div class="bar"><span style="width: {{ [p, 100]|min }}%"></span></div>
+        </div>
+      {% else %}
+        <div class="micro">
+          <div class="micro-top"><span class="name">{{ st.label }}</span><span class="val">{% if st.known > 0 %}{{ c|n1 }} {{ st.unit }} logged{% else %}no target · no data{% endif %}</span></div>
+        </div>
+      {% endif %}
+      {% endmacro %}
+
+      <details class="accordion" open>
+        <summary>Macronutrient details</summary>
+        <div class="micro-grid">
+          {% for m in summary.macros if m.key == 'kcal' %}
+          <div class="micro"><div class="micro-top"><span class="name">Calories</span><span class="val">{{ m.consumed|n0 }} / {{ m.target|n0 }} kcal · {{ m.pct|n0 }}%</span></div></div>
+          {% endfor %}
+          {% for st in summary.micro_groups.other %}{{ micro(st) }}{% endfor %}
+        </div>
+      </details>
+      <details class="accordion">
+        <summary>Vitamins</summary>
+        <div class="micro-grid">{% for st in summary.micro_groups.vitamin %}{{ micro(st) }}{% endfor %}</div>
+        <p class="hint">Reference values: ICMR-NIN 2020 (RDA/AI). RDA = recommended dietary allowance; AI = adequate intake where no RDA is published. Blank values mean logged foods lacked data, not zero intake.</p>
+      </details>
+      <details class="accordion">
+        <summary>Minerals</summary>
+        <div class="micro-grid">{% for st in summary.micro_groups.mineral %}{{ micro(st) }}{% endfor %}</div>
+      </details>
+      <details class="accordion">
+        <summary>Limits &amp; other</summary>
+        <div class="micro-grid">{% for st in summary.micro_groups.limit %}{{ micro(st) }}{% endfor %}</div>
+        <p class="hint">Limits are upper guidance, not minimum targets. Added sugar target reflects ICMR's advice to keep free sugars low; saturated fat and cholesterol limits follow common dietary guidance.</p>
+      </details>
+      <p class="hint" style="margin-top:10px">Food logs estimate intake; they cannot diagnose a deficiency. Talk to a doctor or registered dietitian before taking supplements.</p>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="card">
+      <div class="card-head"><h2>Water</h2><span class="badge blue">{{ summary.water_ml|n0 }} / {{ summary.water_target_ml|n0 }} ml</span></div>
+      <div class="water">
+        <svg class="water-ring" viewBox="0 0 42 42" role="img" aria-label="Water progress">
+          <circle cx="21" cy="21" r="17" fill="none" stroke="var(--surface-2)" stroke-width="5"/>
+          <circle cx="21" cy="21" r="17" fill="none" stroke="var(--protein)" stroke-width="5" stroke-linecap="round"
+            stroke-dasharray="106.8" stroke-dashoffset="{{ 106.8 * (1 - [(summary.water_pct or 0), 100]|min / 100) }}" transform="rotate(-90 21 21)"/>
+        </svg>
+        <div class="grow">
+          <div style="font-weight:650">{{ summary.water_ml|n0 }} ml <span class="muted" style="font-weight:450">of {{ summary.water_target_ml|n0 }} ml</span></div>
+          <div class="hint">Target ≈ 35 ml per kg body weight (approx. 2–3 L).</div>
+        </div>
+      </div>
+      <div class="quick-actions">
+        <button class="btn secondary small" type="button" data-water="250">+ 250 ml</button>
+        <button class="btn secondary small" type="button" data-water="500">+ 500 ml</button>
+        <button class="btn ghost small" type="button" data-water-undo>Undo last</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Weight trend</h2><a href="{{ url_for('weight.weight_page') }}" class="btn ghost small">Details</a></div>
+      {% if overview.has_data %}
+        <div class="stat-grid" style="grid-template-columns:1fr 1fr">
+          <div class="stat"><div class="s-label">Current</div><div class="s-val">{{ overview.current|n1 }} <small style="font-size:.7rem">kg</small></div><div class="s-sub">7-day trend {{ overview.trend|n1 }} kg</div></div>
+          <div class="stat"><div class="s-label">Target</div><div class="s-val">{{ overview.target|n1 }} <small style="font-size:.7rem">kg</small></div><div class="s-sub">{{ overview.goal|capitalize }}</div></div>
+        </div>
+        {% if overview.progress_pct is not none %}
+        <div class="macro" style="margin-top:12px">
+          <span class="mname">Progress to target</span><span class="mval">{{ overview.progress_pct|n1 }}%</span>
+          <div class="bar"><span style="width: {{ overview.progress_pct }}%"></span></div>
+        </div>
+        {% endif %}
+        <div class="hint" style="margin-top:8px">{{ overview.note }}</div>
+        <form method="post" action="{{ url_for('weight.add_weight_form') }}" class="inline" style="margin-top:12px">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <input type="date" name="log_date" value="{{ today }}" max="{{ today }}" style="width:auto" aria-label="Date">
+          <input type="number" name="weight_kg" step="0.1" min="20" max="400" placeholder="Weight (kg)" required style="width:120px" inputmode="decimal">
+          <button class="btn small" type="submit">Log</button>
+        </form>
+      {% else %}
+        <div class="empty">Log your weight to see trends here.</div>
+        <form method="post" action="{{ url_for('weight.add_weight_form') }}" class="inline">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <input type="hidden" name="log_date" value="{{ today }}">
+          <input type="number" name="weight_kg" step="0.1" min="20" max="400" placeholder="Weight (kg)" required style="width:130px" inputmode="decimal">
+          <button class="btn small" type="submit">Log weight</button>
+        </form>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Your targets</h2><span class="badge green">{{ targets.goal_label }}</span></div>
+      <div class="mini-list">
+        <div class="mini-item"><span>BMR (Mifflin-St Jeor)</span><b>{{ targets.bmr|n0 }} kcal</b></div>
+        <div class="mini-item"><span>TDEE (× {{ targets.activity_factor }})</span><b>{{ targets.tdee|n0 }} kcal</b></div>
+        <div class="mini-item"><span>Daily target</span><b>{{ targets.calorie_target|n0 }} kcal</b></div>
+        <div class="mini-item"><span>Protein / kg ({{ targets.protein_per_kg }} g/kg)</span><b>{{ targets.targets.protein_g|n0 }} g</b></div>
+        <div class="mini-item"><span>Planned weekly change</span><b>{{ '%.2f'|format(targets.effective_rate_kg_week) }} kg</b></div>
+        {% if targets.timeline %}<div class="mini-item"><span>Est. time to target</span><b>{{ targets.timeline.months }} months</b></div>{% endif %}
+      </div>
+      {% for w in targets.warnings %}<div class="alert warn" style="margin-top:12px">{{ w }}</div>{% endfor %}
+      <p class="hint" style="margin-top:10px">BMR and calorie expenditure are estimates. Weekly weight change uses the ~7,700 kcal/kg approximation and is not an exact prediction. Targets recalculate from your latest 7-day weight trend.</p>
+      <a class="btn ghost small" href="{{ url_for('settings.settings_page') }}">Edit profile &amp; goals</a>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Quick add</h2><span class="badge">Recent</span></div>
+      {% if frequent %}
+      <div class="mini-list">
+        {% for f in frequent[:6] %}
+        <div class="mini-item">
+          <button type="button" data-quick-add
+            data-food-id="{{ f.food_id or '' }}" data-name="{{ f.name }}" data-grams="{{ f.grams or '' }}"
+            data-meal="{{ f.meal_type }}" data-nutrients='{{ f.nutrients|tojson }}'>{{ f.name }}</button>
+          <span class="muted">{{ f.grams|n0 if f.grams else '' }}{% if f.grams %} g · {% endif %}{{ f.kcal|n0 }} kcal</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+        <div class="empty" style="padding:14px 0">Foods you log often will appear here for one-tap logging.</div>
+      {% endif %}
+      <div class="quick-actions">
+        <a class="btn secondary small" href="{{ url_for('recipes.new_recipe') }}">Create a recipe</a>
+        <a class="btn secondary small" href="{{ url_for('planner.planner_page') }}">Meal suggestions</a>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

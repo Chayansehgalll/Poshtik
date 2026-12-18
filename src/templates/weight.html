@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as icons %}
+{% block title %}Weight & progress{% endblock %}
+{% block page_title %}Weight &amp; progress{% endblock %}
+{% block page_sub %}Trends beat single weigh-ins · targets recalculate from your 7-day trend{% endblock %}
+{% block content %}
+<div class="stack">
+  {% if overview.has_data %}
+  <div class="stat-grid">
+    <div class="stat"><div class="s-label">Current</div><div class="s-val">{{ overview.current|n1 }} kg</div><div class="s-sub">7-day trend {{ overview.trend|n1 }} kg</div></div>
+    <div class="stat"><div class="s-label">Starting</div><div class="s-val">{{ overview.start|n1 }} kg</div><div class="s-sub">Target {{ overview.target|n1 }} kg</div></div>
+    <div class="stat"><div class="s-label">{{ 'Lost' if overview.total_lost >= overview.total_gained else 'Gained' }}</div><div class="s-val">{{ (overview.total_lost if overview.total_lost >= overview.total_gained else overview.total_gained)|n1 }} kg</div><div class="s-sub">since starting</div></div>
+    <div class="stat"><div class="s-label">Progress to target</div><div class="s-val">{{ overview.progress_pct|n1 ~ '%' if overview.progress_pct is not none else '—' }}</div><div class="s-sub">{{ overview.goal|capitalize }} goal</div></div>
+    <div class="stat"><div class="s-label">Weekly change</div><div class="s-val">{{ ('%+.2f'|format(overview.weekly_change)) ~ ' kg' if overview.weekly_change is not none else '—' }}</div><div class="s-sub">7-day trend vs a week ago</div></div>
+    <div class="stat"><div class="s-label">Monthly change</div><div class="s-val">{{ ('%+.2f'|format(overview.monthly_change)) ~ ' kg' if overview.monthly_change is not none else '—' }}</div><div class="s-sub">trend vs 4 weeks ago</div></div>
+    <div class="stat"><div class="s-label">Waist</div><div class="s-val">{{ overview.waist_cm|n1 ~ ' cm' if overview.waist_cm else '—' }}</div><div class="s-sub">body fat {{ overview.body_fat_pct|n1 ~ '%' if overview.body_fat_pct else 'not logged' }}</div></div>
+    <div class="stat"><div class="s-label">Est. time to target</div><div class="s-val">{{ overview.eta.weeks ~ ' wks' if overview.eta else '—' }}</div><div class="s-sub">{{ overview.eta.date if overview.eta else 'needs a consistent trend' }}</div></div>
+  </div>
+  <div class="alert info">{{ overview.note }}</div>
+  {% else %}
+  <div class="card"><div class="empty"><span class="big-emoji">⚖️</span><strong>No weight entries yet.</strong><br>Log your weight below to start tracking your trend.</div></div>
+  {% endif %}
+
+  <div class="two-col">
+    <section class="card">
+      <div class="card-head"><h2>{{ 'Add measurement' }}</h2><span class="badge">{{ today }}</span></div>
+      <form method="post" action="{{ url_for('weight.add_weight_form') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <div class="grid-2">
+          <div class="field"><label for="w-date">Date</label><input id="w-date" type="date" name="log_date" value="{{ today }}" max="{{ today }}" required></div>
+          <div class="field"><label for="w-kg">Weight (kg)</label><input id="w-kg" type="number" name="weight_kg" step="0.1" min="20" max="400" inputmode="decimal" placeholder="e.g. 71.4"></div>
+          <div class="field"><label for="w-waist">Waist (cm) <span class="hint" style="display:inline">optional</span></label><input id="w-waist" type="number" name="waist_cm" step="0.1" min="30" max="250" inputmode="decimal" placeholder="e.g. 86"></div>
+          <div class="field"><label for="w-bf">Body fat % <span class="hint" style="display:inline">optional</span></label><input id="w-bf" type="number" name="body_fat_pct" step="0.1" min="2" max="75" inputmode="decimal" placeholder="only if measured reliably"></div>
+        </div>
+        <div class="field"><label for="w-notes">Notes <span class="hint" style="display:inline">optional</span></label><input id="w-notes" type="text" name="notes" maxlength="200" placeholder="e.g. morning, after travel, sick"></div>
+        <button class="btn" type="submit">Save measurement</button>
+        <p class="hint">Weigh under similar conditions (morning, after using the toilet, before eating) for cleaner trends. Daily fluctuations are usually water, not fat.</p>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Weight trend</h2><span class="badge green">7-day rolling average</span></div>
+      {% if overview.has_data %}
+      <div class="chart-box"><canvas id="weight-chart" aria-label="Weight over time chart" role="img"></canvas></div>
+      <p class="hint">Dots are daily entries; the smooth line is the 7-day rolling average. Review the trend across at least 2–3 weeks before judging progress.</p>
+      {% else %}<div class="empty">Your chart appears after your first entry.</div>{% endif %}
+    </section>
+  </div>
+
+  {% if logs %}
+  <section class="card flush">
+    <div class="card-head" style="padding:16px 20px 0"><h2>History</h2><a class="btn secondary small" href="{{ url_for('reports.export_weight') }}">{{ icons.icon('download') }} CSV</a></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th class="num">Weight (kg)</th><th class="num">Waist (cm)</th><th class="num">Body fat %</th><th>Notes</th><th></th></tr></thead>
+        <tbody>
+        {% for l in logs %}
+          <tr>
+            <td>{{ l.log_date }}</td><td class="num">{{ l.weight_kg|n1 if l.weight_kg else '—' }}</td>
+            <td class="num">{{ l.waist_cm|n1 if l.waist_cm else '—' }}</td><td class="num">{{ l.body_fat_pct|n1 if l.body_fat_pct else '—' }}</td>
+            <td>{{ l.notes or '' }}</td>
+            <td><form method="post" action="{{ url_for('weight.delete_weight', log_id=l.id) }}" data-confirm="Delete this measurement?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="icon-btn" type="submit" aria-label="Delete measurement">{{ icons.icon('trash') }}</button></form></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if targets and targets.warnings %}
+  <div class="card">{% for w in targets.warnings %}<div class="alert warn">{{ w }}</div>{% endfor %}</div>
+  {% endif %}
+</div>
+<script id="weight-data" type="application/json">{{ overview.points|tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>{% endblock %}

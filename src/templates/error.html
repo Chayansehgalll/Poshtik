@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% set hide_shell = true %}
+{% block title %}Error {{ code }}{% endblock %}
+{% block bare_content %}
+<div style="min-height:70vh;display:grid;place-items:center;padding:24px;text-align:center">
+  <div>
+    <div style="font-size:3rem;font-weight:750;letter-spacing:-.04em;color:var(--brand)">{{ code }}</div>
+    <h2>{{ message }}</h2>
+    <p class="muted">If you were logging a meal, nothing was lost — go back and try again.</p>
+    <div class="inline" style="justify-content:center"><a class="btn" href="{{ url_for('dashboard.home') if user else url_for('auth.landing') }}">Go home</a></div>
+  </div>
+</div>
+{% endblock %}

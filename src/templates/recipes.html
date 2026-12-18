@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as icons %}
+{% block title %}Recipes{% endblock %}
+{% block page_title %}Your recipes{% endblock %}
+{% block page_sub %}Calculate nutrition from real ingredients and log any portion by weight{% endblock %}
+{% block content %}
+<div class="page-head">
+  <p>Homemade dishes vary by household. Save your own recipe once, then log the exact grams you ate — we compute per-100 g and per-serving values deterministically.</p>
+  <a class="btn" href="{{ url_for('recipes.new_recipe') }}">{{ icons.icon('plus') }} New recipe</a>
+</div>
+{% if items %}
+<div class="recipe-grid">
+  {% for it in items %}
+  {% set r = it.recipe %}{% set c = it.calc %}
+  <a class="recipe-card" href="{{ url_for('recipes.recipe_detail', rid=r.id) }}">
+    <h3>{{ r.name }}</h3>
+    <div class="meta">{{ it.ing_count }} ingredient{{ '' if it.ing_count == 1 else 's' }} · {{ r.servings }} serving{{ '' if r.servings == 1 else 's' }} · {{ c.total_weight_g|n0 }} g total</div>
+    <div class="kcal">{{ c.per_serving.kcal|n0 if c.per_serving.kcal is not none else '—' }} kcal / serving</div>
+    <div class="meta">P {{ c.per_serving.protein_g|n1 }} g · C {{ c.per_serving.carbs_g|n1 }} g · F {{ c.per_serving.fat_g|n1 }} g · Fibre {{ c.per_serving.fiber_g|n1 }} g</div>
+    <div class="meta">{{ c.per100.kcal|n0 }} kcal per 100 g</div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card"><div class="empty"><span class="big-emoji">🥘</span><strong>No recipes saved yet.</strong><br>Example: paneer bhurji with 150 g paneer, 50 g onion, 50 g tomato and 5 g oil. We calculate the totals for you.<div style="margin-top:12px"><a class="btn" href="{{ url_for('recipes.new_recipe') }}">Create your first recipe</a></div></div></div>
+{% endif %}
+{% endblock %}

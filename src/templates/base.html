@@ -1,0 +1,77 @@
+{% import '_macros.html' as icons %}
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="theme-color" content="#07080a">
+  <title>{% block title %}{{ app_name }}{% endblock %} · {{ app_name }}</title>
+  <script src="{{ url_for('static', filename='theme-init.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+{% set bare = hide_shell|default(false) %}
+{% if user and not bare %}
+<div class="shell">
+  <aside class="sidebar" aria-label="Main navigation">
+    <a href="{{ url_for('dashboard.home') }}" class="brand">
+      <span class="brand-mark">{{ icons.icon('food') }}</span>
+      <span>{{ app_name }}<small>India-first nutrition</small></span>
+    </a>
+    {% set nav = [('dashboard.home','home','Today'),('weight.weight_page','scale','Progress'),('recipes.list_recipes','book','Recipes'),('reports.reports_page','chart','Reports'),('ai.coach_page','coach','Coach'),('planner.planner_page','plan','Meal plan'),('dashboard.food_browser','food','Foods'),('settings.settings_page','settings','Settings')] %}
+    <nav class="nav">
+      {% for ep, ic, label in nav %}
+      <a href="{{ url_for(ep) }}" class="{{ 'active' if request.endpoint == ep else '' }}">{{ icons.icon(ic) }}<span>{{ label }}</span></a>
+      {% endfor %}
+    </nav>
+    <div class="side-foot">
+      <button class="btn secondary small" type="button" data-theme-toggle aria-label="Toggle dark mode">{{ icons.icon('moon') }} Theme</button>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button class="btn ghost small block" type="submit">{{ icons.icon('logout') }} Sign out</button>
+      </form>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-title">
+        <h1>{% block page_title %}Today{% endblock %}</h1>
+        <div class="sub">{% block page_sub %}{% endblock %}</div>
+      </div>
+      {% if profile and profile.onboarded %}
+      <button class="icon-btn" type="button" data-theme-toggle aria-label="Toggle theme">{{ icons.icon('moon') }}</button>
+      <button class="btn" type="button" data-open-add>{{ icons.icon('plus') }} <span class="hide-mobile">Add food</span></button>
+      {% endif %}
+    </header>
+    <main class="content" id="main">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+<nav class="bottom-nav" aria-label="Mobile navigation">
+  <a href="{{ url_for('dashboard.home') }}" class="{{ 'active' if request.endpoint == 'dashboard.home' else '' }}">{{ icons.icon('home') }}<span>Today</span></a>
+  <a href="{{ url_for('weight.weight_page') }}" class="{{ 'active' if request.endpoint == 'weight.weight_page' else '' }}">{{ icons.icon('scale') }}<span>Progress</span></a>
+  <button class="add-fab" type="button" data-open-add aria-label="Add food">{{ icons.icon('plus') }}<span>Add</span></button>
+  <a href="{{ url_for('reports.reports_page') }}" class="{{ 'active' if request.endpoint == 'reports.reports_page' else '' }}">{{ icons.icon('chart') }}<span>Reports</span></a>
+  <a href="{{ url_for('settings.settings_page') }}" class="{{ 'active' if request.endpoint == 'settings.settings_page' else '' }}">{{ icons.icon('settings') }}<span>More</span></a>
+</nav>
+{% if profile and profile.onboarded %}{% include '_add_modal.html' %}{% endif %}
+{% else %}
+{% block bare_content %}{% endblock %}
+{% endif %}
+
+<div class="flashes" id="flashes" aria-live="polite">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      <div class="alert {{ category if category in ('success','error','warn','info') else 'info' }}">{{ message }}</div>
+    {% endfor %}
+  {% endwith %}
+</div>
+<div id="toast" class="alert error hidden" role="alert" style="position:fixed;bottom:86px;left:50%;transform:translateX(-50%);z-index:90;box-shadow:var(--shadow);max-width:90vw;"></div>
+<script id="app-config" type="application/json">{{ {'today': today|default('') , 'csrf': csrf_token(), 'date': d|default(''), 'sizes': sizes|default({})}|tojson }}</script>
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

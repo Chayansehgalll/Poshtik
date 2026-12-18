@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% block title %}Indian portion guide{% endblock %}
+{% block page_title %}Indian portion guide{% endblock %}
+{% block page_sub %}How Poshtik converts everyday Indian measures into grams — and why home measures vary.{% endblock %}
+{% block content %}
+<div class="stack" style="max-width:880px">
+  <section class="card">
+    <div class="card-head">
+      <h2>Standard household measures used</h2>
+      <a class="btn secondary small" href="{{ url_for('settings.settings_page') }}">Change my sizes</a>
+    </div>
+    <p class="muted">These are the defaults Poshtik uses. If your katori, bowl or glass is a different size, update them here (or in <a href="{{ url_for('settings.settings_page') }}">Settings</a>) so every future log is more accurate. Already-logged meals keep the values they were saved with.</p>
+    <form method="post" action="{{ url_for('settings.units_help') }}" class="inline" style="align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <div class="field" style="margin:0"><label for="u-katori">Katori (ml)</label><input id="u-katori" type="number" name="katori_ml" min="30" max="2000" step="5" value="{{ sizes.katori_ml|n0 }}" inputmode="numeric" style="width:110px"></div>
+      <div class="field" style="margin:0"><label for="u-bowl">Medium bowl (ml)</label><input id="u-bowl" type="number" name="bowl_ml" min="30" max="2000" step="5" value="{{ sizes.bowl_ml|n0 }}" inputmode="numeric" style="width:110px"></div>
+      <div class="field" style="margin:0"><label for="u-glass">Glass (ml)</label><input id="u-glass" type="number" name="glass_ml" min="50" max="2000" step="5" value="{{ sizes.glass_ml|n0 }}" inputmode="numeric" style="width:110px"></div>
+      <button class="btn" type="submit">Save my sizes</button>
+    </form>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Measure</th><th>Default volume / weight</th><th>Your setting</th><th>Typical foods</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Katori</strong> (small bowl)</td><td>150 ml</td><td>{{ sizes.katori_ml|n0 }} ml</td><td>Dal, sabzi, curd, raita, sambhar, rice (packed)</td></tr>
+          <tr><td><strong>Medium bowl</strong></td><td>{{ 180 }} ml default; yours {{ sizes.bowl_ml|n0 }} ml</td><td>{{ sizes.bowl_ml|n0 }} ml</td><td>Dal bowl, soup, poha, upma, salad</td></tr>
+          <tr><td><strong>Small bowl</strong></td><td>100 ml</td><td>100 ml</td><td>Chutney, small servings of curd</td></tr>
+          <tr><td><strong>Large bowl</strong></td><td>250 ml</td><td>250 ml</td><td>Big bowl of dal, soup, porridge</td></tr>
+          <tr><td><strong>Glass</strong></td><td>240 ml</td><td>{{ sizes.glass_ml|n0 }} ml</td><td>Water, milk, lassi, chaas, juice</td></tr>
+          <tr><td><strong>Cup</strong></td><td>200 ml</td><td>200 ml</td><td>Tea, coffee, measuring-cup approximations</td></tr>
+          <tr><td><strong>Plate</strong></td><td>350 g</td><td>350 g</td><td>Mixed thali / meal plate</td></tr>
+          <tr><td><strong>Tablespoon</strong></td><td>15 ml</td><td>15 ml</td><td>Oil, ghee, curd, chutney, honey</td></tr>
+          <tr><td><strong>Teaspoon</strong></td><td>5 ml</td><td>5 ml</td><td>Sugar, ghee, spices</td></tr>
+          <tr><td><strong>Piece / roti / slice / serving</strong></td><td>Food-specific</td><td>From the food database</td><td>1 roti ≈ 35–45 g; 1 idli ≈ 40 g; 1 egg ≈ 50 g; 1 slice bread ≈ 28 g; 1 banana ≈ 110 g</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Liquids and semi-liquids</h2></div>
+    <p class="muted">For liquids (milk, curd, lassi, oil, ghee, tea, juice, soup, sambhar) volume is converted to grams using an approximate density of about 1.03 g/ml. Water, black coffee and clear tea are close to 1.0 g/ml. Thick preparations like besan chilla batter or kheer vary more, so weighing or choosing the gram option is more accurate when you can.</p>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Raw vs cooked matters</h2></div>
+    <p class="muted">The database stores raw and cooked foods separately. 100 g of raw rice (≈345 kcal) becomes roughly 250–300 g of cooked rice after absorbing water, but the calories stay the same. Always pick the state that matches what you weighed or what is on your plate — for a bowl of cooked dal, choose the cooked entry, not raw dal.</p>
+    <ul class="muted" style="padding-left:18px">
+      <li>1 katori cooked rice ≈ 150 g (packed) — use the cooked rice entry.</li>
+      <li>1 katori cooked dal ≈ 150–180 g depending on thickness.</li>
+      <li>1 roti (medium, 40 g dough) ≈ 105–120 kcal with no ghee; add 1 tsp ghee separately if you apply it.</li>
+      <li>Ghee, oil and sugar used in cooking are easy to miss — log them with the tablespoon/teaspoon options. A single tablespoon of ghee is ≈ 135 kcal.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Useful approximate weights</h2></div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Item</th><th>Approx. weight</th><th>Approx. kcal</th></tr></thead>
+        <tbody>
+          <tr><td>1 medium roti / chapati</td><td>40 g</td><td>≈ 110</td></tr>
+          <tr><td>1 idli</td><td>40 g</td><td>≈ 50–60</td></tr>
+          <tr><td>1 plain dosa</td><td>90 g</td><td>≈ 150–170</td></tr>
+          <tr><td>1 katori cooked rice</td><td>150 g</td><td>≈ 200</td></tr>
+          <tr><td>1 katori dal (cooked)</td><td>160 g</td><td>≈ 150–180</td></tr>
+          <tr><td>1 whole egg</td><td>50 g</td><td>≈ 70</td></tr>
+          <tr><td>1 medium banana</td><td>110 g (edible ~100 g)</td><td>≈ 90</td></tr>
+          <tr><td>1 glass milk (240 ml)</td><td>≈ 248 g</td><td>≈ 160 (full-fat toned varies)</td></tr>
+          <tr><td>1 tsp ghee / oil</td><td>5 g</td><td>≈ 45</td></tr>
+          <tr><td>1 tbsp ghee / oil</td><td>15 g</td><td>≈ 135</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="hint" style="margin-top:10px">These are typical values; your exact food, brand, recipe and portion can differ. When accuracy matters, weigh the food in grams. Estimates are guidance, not a medical measurement.</p>
+  </section>
+</div>
+{% endblock %}

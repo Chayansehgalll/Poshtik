@@ -1,0 +1,14 @@
+[project]
+name = "poshtik"
+version = "1.0.0"
+description = "India-first AI nutrition and calorie tracker"
+requires-python = ">=3.12"
+dependencies = [
+    "flask>=3.1",
+    "python-dotenv>=1.0",
+    "requests>=2.31",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
