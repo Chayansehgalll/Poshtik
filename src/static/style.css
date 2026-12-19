@@ -246,6 +246,28 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand); outline:
 .entry-actions .icon-btn { width: 30px; height: 30px; border-radius: 9px; background: transparent; border-color: transparent; color: var(--muted); }
 .entry-actions .icon-btn:hover { background: var(--surface-2); color: var(--text); }
 .entry-actions svg { width: 15px; height: 15px; }
+.two-col.exercise-form-grid { align-items: stretch; grid-auto-rows: 1fr; }
+.exercise-form-grid > .card { display: flex; flex-direction: column; min-width: 0; }
+.exercise-form-grid > .card form { display: flex; flex: 1; flex-direction: column; }
+.exercise-form-grid .form-actions { margin-top: auto; }
+.exercise-history .card-head { align-items: flex-start; }
+.exercise-history-subtitle { margin: 3px 0 0; color: var(--muted); font-size: .9rem; }
+.exercise-history-window { flex: none; padding: 7px 11px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: .82rem; font-weight: 650; }
+.exercise-day { margin-top: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface-2); }
+.exercise-day-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding-bottom: 10px; }
+.exercise-day-head h3 { margin: 0; font-size: 1.12rem; font-weight: 750; letter-spacing: -.02em; }
+.exercise-day-total { display: flex; align-items: baseline; gap: 12px; white-space: nowrap; }
+.exercise-day-count { color: var(--muted); font-size: .88rem; }
+.exercise-day-total strong { color: var(--brand-strong); font-size: 1rem; }
+.exercise-day-total small { font-size: .78rem; font-weight: 600; }
+.exercise-history-entry { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 13px 0; border-top: 1px solid var(--line); }
+.activity-mark { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; background: var(--brand-soft); color: var(--brand-strong); }
+.activity-mark svg { width: 18px; height: 18px; }
+.exercise-history-entry .entry-name { font-size: 1rem; font-weight: 700; }
+.exercise-history-entry .entry-meta { margin-top: 3px; font-size: .88rem; line-height: 1.45; }
+.exercise-history-entry .entry-kcal { padding: 7px 10px; border-radius: 999px; background: var(--surface); color: var(--text); font-size: .92rem; }
+.exercise-history-entry .entry-kcal small { color: var(--muted); font-size: .76rem; font-weight: 600; }
+.exercise-history-entry .icon-btn { width: 34px; height: 34px; border-radius: 11px; }
 .empty { text-align: center; padding: 28px 14px; color: var(--muted); font-size: .88rem; }
 .empty .big-emoji { font-size: 1.7rem; display: block; margin-bottom: 6px; }
 .date-nav { display: inline-flex; align-items: center; gap: 6px; }
@@ -561,10 +583,6 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 @keyframes blink { to { visibility: hidden; } }
 .chat-input { display: flex; gap: 8px; margin-top: 14px; }
 .chat-input input { flex: 1; }
-.plan-meal { border: 1px solid var(--line); border-radius: 18px; padding: 16px; background: var(--surface); }
-.plan-meal h3 { display: flex; justify-content: space-between; align-items: center; }
-.plan-items { margin: 10px 0; display: flex; flex-direction: column; gap: 6px; }
-.plan-item { display: flex; justify-content: space-between; gap: 10px; font-size: .86rem; border-top: 1px dashed var(--line); padding-top: 6px; }
 .step-list { margin: 0; padding-left: 20px; font-size: .88rem; }
 .step-list li { margin-bottom: 6px; }
 .danger-zone { border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--line)); border-radius: var(--radius); padding: 20px; background: color-mix(in srgb, var(--danger) 4%, var(--surface)); }
@@ -572,8 +590,6 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .search-fallback { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 2px 0 12px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; }
 .search-fallback .hint { margin: 0; font-weight: 600; }
 .search-empty { padding: 20px 12px; }
-.plan-supp { margin: 0; font-size: .78rem; padding: 8px 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--text); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
-.plan-supp input { width: auto; margin: 0; accent-color: var(--brand); }
 
 /* ---------- coach: fits the viewport, no double scroll ---------- */
 .coach-page .main { height: 100vh; overflow: hidden; }
@@ -653,7 +669,6 @@ main.content { animation: fadeUp .3s ease both; }
   .btn.small { min-height: 34px; }
   .search-row .field { min-width: 100%; }
   .search-fallback { gap: 6px; padding: 10px; }
-  .plan-supp { white-space: normal; }
   .food-results { max-height: 46vh; }
   .chat-input input { min-width: 0; }
   .coach-chat-card .chat { max-height: 55vh; }

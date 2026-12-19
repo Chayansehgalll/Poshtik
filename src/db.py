@@ -106,6 +106,23 @@ CREATE TABLE IF NOT EXISTS weight_logs (
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE(user_id, log_date)
 );
+CREATE TABLE IF NOT EXISTS exercise_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    log_date TEXT NOT NULL,
+    activity_type TEXT NOT NULL,
+    name TEXT NOT NULL,
+    duration_min REAL NOT NULL,
+    sets INTEGER,
+    reps INTEGER,
+    load_kg REAL,
+    speed_kmh REAL,
+    incline_pct REAL,
+    intensity TEXT,
+    kcal REAL NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_exercise_user_date ON exercise_entries(user_id, log_date);
 CREATE TABLE IF NOT EXISTS recipes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

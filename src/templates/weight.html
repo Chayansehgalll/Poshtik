@@ -23,17 +23,19 @@
 
   <div class="two-col">
     <section class="card">
-      <div class="card-head"><h2>{{ 'Add measurement' }}</h2><span class="badge">{{ today }}</span></div>
+      <div class="card-head"><h2>{{ 'Edit measurement' if selected else 'Add measurement' }}</h2><span class="badge">{{ selected_date }}</span></div>
       <form method="post" action="{{ url_for('weight.add_weight_form') }}">
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
         <div class="grid-2">
-          <div class="field"><label for="w-date">Date</label><input id="w-date" type="date" name="log_date" value="{{ today }}" max="{{ today }}" required></div>
-          <div class="field"><label for="w-kg">Weight (kg)</label><input id="w-kg" type="number" name="weight_kg" step="0.1" min="20" max="400" inputmode="decimal" placeholder="e.g. 71.4"></div>
-          <div class="field"><label for="w-waist">Waist (in) <span class="hint" style="display:inline">optional</span></label><input id="w-waist" type="number" name="waist_in" step="0.1" min="11.8" max="98.4" inputmode="decimal" placeholder="e.g. 34.0"></div>
-          <div class="field"><label for="w-bf">Body fat % <span class="hint" style="display:inline">optional</span></label><input id="w-bf" type="number" name="body_fat_pct" step="0.1" min="2" max="75" inputmode="decimal" placeholder="only if measured reliably"></div>
+          <div class="field"><label for="w-date">Date</label><input id="w-date" type="date" name="log_date" value="{{ selected_date }}" max="{{ today }}" required></div>
+          <div class="field"><label for="w-kg">Weight (kg)</label><input id="w-kg" type="number" name="weight_kg" step="0.1" min="20" max="400" inputmode="decimal" value="{{ selected.weight_kg if selected and selected.weight_kg is not none else '' }}" placeholder="e.g. 71.4"></div>
+          <div class="field"><label for="w-waist">Waist (in) <span class="hint" style="display:inline">optional</span></label><input id="w-waist" type="number" name="waist_in" step="0.1" min="11.8" max="98.4" inputmode="decimal" value="{{ selected.waist_in if selected and selected.waist_in is not none else '' }}" placeholder="e.g. 34.0"></div>
+          <div class="field"><label for="w-bf">Body fat % <span class="hint" style="display:inline">optional</span></label><input id="w-bf" type="number" name="body_fat_pct" step="0.1" min="2" max="75" inputmode="decimal" value="{{ selected.body_fat_pct if selected and selected.body_fat_pct is not none else '' }}" placeholder="only if measured reliably"></div>
         </div>
-        <div class="field"><label for="w-notes">Notes <span class="hint" style="display:inline">optional</span></label><input id="w-notes" type="text" name="notes" maxlength="200" placeholder="e.g. morning, after travel, sick"></div>
-        <button class="btn" type="submit">Save measurement</button>
+        <div class="field"><label for="w-notes">Notes <span class="hint" style="display:inline">optional</span></label><input id="w-notes" type="text" name="notes" maxlength="200" value="{{ selected.notes if selected else '' }}" placeholder="e.g. morning, after travel, sick"></div>
+        <button class="btn" type="submit">{{ 'Update measurement' if selected else 'Save measurement' }}</button>
+        {% if selected %}<a class="btn ghost small" href="{{ url_for('weight.weight_page') }}">Cancel edit</a>{% endif %}
+        {% if selected %}<p class="hint">One measurement is allowed per date. Saving edits this entry.</p>{% endif %}
         <p class="hint">Weigh under similar conditions (morning, after using the toilet, before eating) for cleaner trends. Daily fluctuations are usually water, not fat.</p>
       </form>
     </section>
@@ -59,7 +61,7 @@
             <td>{{ l.log_date }}</td><td class="num">{{ l.weight_kg|n1 if l.weight_kg else '—' }}</td>
             <td class="num">{{ l.waist_in|n1 if l.waist_in is not none else '—' }}</td><td class="num">{{ l.body_fat_pct|n1 if l.body_fat_pct else '—' }}</td>
             <td>{{ l.notes or '' }}</td>
-            <td><form method="post" action="{{ url_for('weight.delete_weight', log_id=l.id) }}" data-confirm="Delete this measurement?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="icon-btn" type="submit" aria-label="Delete measurement">{{ icons.icon('trash') }}</button></form></td>
+            <td><div class="inline"><a class="btn ghost small" href="{{ url_for('weight.weight_page', date=l.log_date) }}">Edit</a><form method="post" action="{{ url_for('weight.delete_weight', log_id=l.id) }}" data-confirm="Delete this measurement?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="icon-btn" type="submit" aria-label="Delete measurement">{{ icons.icon('trash') }}</button></form></div></td>
           </tr>
         {% endfor %}
         </tbody>

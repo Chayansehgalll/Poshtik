@@ -1,0 +1,163 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as icons %}
+{% block title %}Exercise{% endblock %}
+{% block page_title %}Exercise log{% endblock %}
+{% block page_sub %}Estimated burn · shown separately from food calories{% endblock %}
+{% block content %}
+<div class="stack">
+  <div class="inline" style="justify-content:space-between">
+    <div class="inline">
+      <a class="btn secondary small" href="{{ url_for('exercise.exercise_page', date=prev_d) }}">Previous day</a>
+      {% if d < today %}<a class="btn secondary small" href="{{ url_for('exercise.exercise_page', date=next_d) }}">Next day</a>{% endif %}
+    </div>
+    <form method="get" action="{{ url_for('exercise.exercise_page') }}" class="inline">
+      <input type="date" name="date" value="{{ d }}" max="{{ today }}" aria-label="Exercise date">
+      <button class="btn secondary small" type="submit">View day</button>
+    </form>
+  </div>
+
+  {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
+
+  <div class="stat-grid">
+    <div class="stat">
+      <div class="s-label">Estimated exercise burn</div>
+      <div class="s-val">{{ summary.total_kcal|n0 }} <small style="font-size:.75rem">kcal</small></div>
+      <div class="s-sub">{{ summary.entries|length }} workout{{ '' if summary.entries|length == 1 else 's' }} logged · {{ d }}</div>
+    </div>
+    <div class="stat">
+      <div class="s-label">Body weight used</div>
+      <div class="s-val">{{ body_weight|n1 if body_weight else '—' }} <small style="font-size:.75rem">kg</small></div>
+      <div class="s-sub">Latest profile / weight-trend value</div>
+    </div>
+  </div>
+
+  <div class="two-col exercise-form-grid">
+    <section class="card">
+      <div class="card-head"><h2>Log a walk</h2></div>
+      <form method="post" action="{{ url_for('exercise.exercise_page') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="activity_type" value="walking">
+        <div class="field">
+          <label for="walk-name">Activity name</label>
+          <input id="walk-name" type="text" name="name" maxlength="80"
+                 value="{{ walking_form.get('name', 'Treadmill walk') }}" placeholder="Treadmill walk">
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="walk-duration">Duration (minutes)</label>
+            <input id="walk-duration" type="number" name="duration_min" min="1" max="360" step="1"
+                   value="{{ walking_form.get('duration_min', '') }}" required>
+          </div>
+          <div class="field">
+            <label for="walk-date">Date</label>
+            <input id="walk-date" type="date" name="log_date" value="{{ d }}" max="{{ today }}" required>
+          </div>
+          <div class="field">
+            <label for="walk-speed">Average speed (km/h)</label>
+            <input id="walk-speed" type="number" name="speed_kmh" min="1" max="8" step="0.1"
+                   value="{{ walking_form.get('speed_kmh', '') }}" required>
+          </div>
+          <div class="field">
+            <label for="walk-incline">Incline (%)</label>
+            <input id="walk-incline" type="number" name="incline_pct" min="0" max="15" step="0.5"
+                   value="{{ walking_form.get('incline_pct', '0') }}" required>
+          </div>
+        </div>
+        <p class="hint">Uses your profile weight, speed, incline and duration. Best treated as a rough treadmill estimate.</p>
+        <div class="form-actions"><button class="btn" type="submit">Log walk</button></div>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Log strength training</h2></div>
+      <form method="post" action="{{ url_for('exercise.exercise_page') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="activity_type" value="strength">
+        <div class="field">
+          <label for="strength-name">Exercise</label>
+          <input id="strength-name" type="text" name="name" maxlength="80"
+                 value="{{ strength_form.get('name', '') }}" placeholder="e.g. Squat, bench press" required>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="strength-date">Date</label>
+            <input id="strength-date" type="date" name="log_date" value="{{ d }}" max="{{ today }}" required>
+          </div>
+          <div class="field">
+            <label for="strength-sets">Sets</label>
+            <input id="strength-sets" type="number" name="sets" min="1" max="100" step="1"
+                   value="{{ strength_form.get('sets', '') }}" required>
+          </div>
+          <div class="field">
+            <label for="strength-reps">Reps per set</label>
+            <input id="strength-reps" type="number" name="reps" min="1" max="500" step="1"
+                   value="{{ strength_form.get('reps', '') }}" required>
+          </div>
+          <div class="field">
+            <label for="strength-load">Load (kg, optional)</label>
+            <input id="strength-load" type="number" name="load_kg" min="0" max="500" step="0.5"
+                   value="{{ strength_form.get('load_kg', '') }}">
+          </div>
+          <div class="field">
+            <label for="strength-intensity">Effort</label>
+            <select id="strength-intensity" name="intensity">
+              {% for value, label in [('light','Light'),('moderate','Moderate'),('vigorous','Vigorous')] %}
+              <option value="{{ value }}" {{ 'selected' if strength_form.get('intensity', 'moderate') == value else '' }}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <p class="hint">Burn is estimated from sets and reps (about 3 seconds per rep plus 90 seconds between sets), body weight and effort. Load is saved for your records.</p>
+        <div class="form-actions"><button class="btn" type="submit">Log strength exercise</button></div>
+      </form>
+    </section>
+  </div>
+
+  <section class="card exercise-history">
+    <div class="card-head">
+      <div>
+        <h2>Exercise history</h2>
+        <p class="exercise-history-subtitle">Your activities, organized by workout date.</p>
+      </div>
+      <span class="exercise-history-window">Last 30 days</span>
+    </div>
+    {% if history %}
+      {% for day in history %}
+      <div class="exercise-day">
+        <div class="exercise-day-head">
+          <h3>{{ day.date_label }}</h3>
+          <div class="exercise-day-total">
+            <span class="exercise-day-count">{{ day.entries|length }} activit{{ 'y' if day.entries|length == 1 else 'ies' }}</span>
+            <strong>{{ day.total_kcal|n0 }} <small>kcal</small></strong>
+          </div>
+        </div>
+        {% for e in day.entries %}
+        <div class="entry exercise-history-entry">
+          <span class="activity-mark" aria-hidden="true">{{ icons.icon('flame') }}</span>
+          <div class="entry-main">
+            <div class="entry-name">{{ e.name }}</div>
+            <div class="entry-meta">
+              {% if e.activity_type == 'walking' %}
+                Walk · {{ e.duration_min|n0 }} min · {{ e.speed_kmh|n1 }} km/h · {{ e.incline_pct|n1 }}% incline
+              {% else %}
+                Strength · {{ e.sets }} × {{ e.reps }} reps{% if e.load_kg is not none %} · {{ e.load_kg|n1 }} kg{% endif %}
+                · {{ e.intensity|capitalize }} effort
+              {% endif %}
+            </div>
+          </div>
+          <span class="entry-kcal">{{ e.kcal|n0 }} <small>kcal</small></span>
+          <form method="post" action="{{ url_for('exercise.delete_exercise', entry_id=e.id, date=day.log_date) }}">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <button class="icon-btn" type="submit" aria-label="Delete {{ e.name }}">{{ icons.icon('trash') }}</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty">No exercise logged in the last 30 days.</div>
+    {% endif %}
+    <p class="hint" style="margin-top:12px">Calorie burn is an estimate from standard exercise equations and can differ from actual energy use. It is not added to your food calorie allowance.</p>
+  </section>
+</div>
+{% endblock %}

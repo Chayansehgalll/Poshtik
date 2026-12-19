@@ -863,52 +863,6 @@
     $$('#coach-chips .chip').forEach(c => c.addEventListener('click', () => { qInput.value = c.textContent.trim(); ask(qInput.value); }));
   }
 
-  /* ---------------- planner ---------------- */
-  let planState = null;
-  const planDataEl = $('#plan-data');
-  if (planDataEl) {
-    try { planState = JSON.parse(planDataEl.textContent); } catch (e) { planState = null; }
-    const btn = $('#plan-generate'), errBox = $('#plan-error');
-    function renderPlan(plan) {
-      planState = plan;
-      const c = $('#plan-container');
-      const stats = '<div class="stat-grid">' +
-        '<div class="stat"><div class="s-label">Plan calories</div><div class="s-val">' + nf(plan.totals.kcal) + '</div><div class="s-sub">target ' + nf(plan.target_kcal) + ' kcal</div></div>' +
-        '<div class="stat"><div class="s-label">Protein</div><div class="s-val">' + nf(plan.totals.protein_g) + ' g</div><div class="s-sub">target ' + nf(plan.target_protein_g) + ' g</div></div>' +
-        '<div class="stat"><div class="s-label">Carbs</div><div class="s-val">' + nf(plan.totals.carbs_g) + ' g</div><div class="s-sub">from suggested servings</div></div>' +
-        '<div class="stat"><div class="s-label">Fat</div><div class="s-val">' + nf(plan.totals.fat_g) + ' g</div><div class="s-sub">cooking oil adds extra</div></div></div>';
-      const meals = plan.meals.map((m, idx) =>
-        '<section class="plan-meal"><h3>' + esc(m.meal_type.charAt(0).toUpperCase() + m.meal_type.slice(1)) + ' <span class="muted" style="font-weight:500;font-size:.8rem">' + nf(m.totals.kcal) + ' kcal · P ' + nf(m.totals.protein_g, 1) + ' g</span></h3>' +
-        '<div class="plan-items">' + m.items.map(it => '<div class="plan-item"><span><strong>' + esc(it.name) + '</strong> <span class="muted">· ' + esc(it.serving_text) + '</span></span><span>' + nf(it.kcal) + ' kcal · P ' + nf(it.protein_g, 1) + ' g</span></div>').join('') + '</div>' +
-        '<button class="btn secondary small" type="button" data-log-plan-meal="' + idx + '" data-meal="' + esc(m.meal_type) + '">Log this meal</button></section>').join('');
-      const grocery = plan.grocery_list.map(g => '<div class="mini-item"><span>' + esc(g.name) + '</span><span class="muted">' + nf(g.grams) + ' g</span></div>').join('');
-      c.innerHTML = stats + '<div class="two-col"><div class="stack">' + meals + '</div><div class="stack">' +
-        '<section class="card"><div class="card-head"><h2>Grocery list</h2><span class="badge">from this plan</span></div><div class="mini-list">' + grocery + '</div>' +
-        '<p class="hint" style="margin-top:8px">Quantities are for the food items as suggested. Spices, oil/ghee and extras are not included unless listed. Duplicate foods are combined automatically.</p></section>' +
-        '<div class="alert info">' + esc(plan.note) + ' ' + esc(plan.disclaimer) + '</div></div></div>';
-    }
-    function logPlanMeal(idx, mealType) {
-      if (!planState) return;
-      const m = planState.meals[idx]; if (!m) return;
-      const items = m.items.map(it => ({ name: it.name, food_id: it.food_id, grams: it.grams, nutrients: it.nutrients, meal_type: mealType, log_date: today, source: 'planner', confidence: 'reference' }));
-      api('/api/meals/add-batch', { method: 'POST', body: { items, meal_type: mealType, log_date: today } })
-        .then(() => location.reload()).catch(err => toast(err.message));
-    }
-    document.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-log-plan-meal]');
-      if (b) logPlanMeal(Number(b.dataset.logPlanMeal), b.dataset.meal);
-    });
-    if (btn) btn.addEventListener('click', async () => {
-      hide(errBox); btn.disabled = true; btn.textContent = 'Building plan…';
-      try {
-        const pSup = $('#plan-supplements');
-        const d = await api('/api/planner', { method: 'POST', body: { diet: $('#plan-diet').value, cuisine: $('#plan-cuisine').value, include_supplements: !!(pSup && pSup.checked) } });
-        renderPlan(d.plan);
-      } catch (err) { errBox.textContent = err.message; show(errBox); }
-      finally { btn.disabled = false; btn.textContent = 'Regenerate'; }
-    });
-  }
-
   /* ---------------- charts ---------------- */
   function chartColors() {
     const cs = getComputedStyle(document.documentElement);

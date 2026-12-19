@@ -37,6 +37,8 @@ def api_summary():
     s = tracking.daily_summary(uid, d, g.profile, targets)
     return jsonify({"ok": True, "date": d, "calories_consumed": s["calories_consumed"],
                     "calorie_target": s["calorie_target"], "calories_remaining": s["calories_remaining"],
+                    "exercise_kcal": s["exercise_kcal"],
+                    "exercise_count": len(s["exercise_entries"]),
                     "water_ml": s["water_ml"], "entry_count": s["entry_count"]})
 
 
@@ -68,13 +70,3 @@ def api_quick_items():
                 "meal_type": e.get("meal_type"), "kcal": round(e.get("kcal") or 0),
                 "nutrients": e.get("nutrients") or {}, "count": e.get("count")}
     return jsonify({"frequent": [slim(e) for e in freq], "recent": [slim(e) for e in recent]})
-
-
-@bp.route("/foods")
-@onboarded_required
-def food_browser():
-    q = request.args.get("q", "")
-    cat = request.args.get("category") or ""
-    items = food_svc.search_foods(q, cat or None, limit=120)
-    cats = sorted({(k, v) for k, v in food_svc.CATEGORY_LABELS.items()})
-    return render_template("foods.html", items=items, q=q, cat=cat, cats=cats)

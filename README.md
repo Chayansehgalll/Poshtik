@@ -12,8 +12,8 @@ A Flask + SQLite web app for tracking Indian meals, with deterministic nutrition
 - **Daily dashboard** — calorie ring, macro progress, meal sections, micronutrient breakdown (vitamins, minerals, limits), water tracker, edit/delete entries, recent/frequent quick add.
 - **Recipes** — deterministic recipe builder with raw/cooked ingredients, per-serving and per-100 g nutrition, portion logging.
 - **Progress** — weight logging with 7-day rolling trend, weekly/monthly change, ETA, progress %, Chart.js visualisation.
+- **Exercise tracking** — estimate calories burned from walking pace/incline or strength sets, reps and effort, with daily and weekly summaries.
 - **Weekly reports** — averages vs targets, logged-day consistency score, fat/protein/fibre and micronutrient gaps (from logged foods only, not a diagnosis), practical suggestions.
-- **Meal planner** — day plan matched to your targets/diet/allergies, grocery list, one-click log meal.
 - **AI Coach** — chat grounded in your targets, today's log, recent days and weight trend.
 - **Exports** — meals CSV, weight CSV, weekly report CSV, full JSON export; account deletion with password + confirmation.
 - **Security** — CSRF tokens on every mutation, password hashing, session cookies HttpOnly/SameSite, CSP without inline scripts, login-required data isolation.
@@ -39,7 +39,7 @@ Run the dev server:
 
 Open http://127.0.0.1:5000. The SQLite database and auto-generated secret key live in `instance/`.
 
-Without `GEMINI_API_KEY`, manual logging, recipes, planner, reports, weight tracking and exports all still work; AI endpoints return a clear configuration message.
+Without `GEMINI_API_KEY`, manual logging, recipes, exercise tracking, reports, weight tracking and exports all still work; AI endpoints return a clear configuration message.
 
 ### Environment variables
 
@@ -74,7 +74,7 @@ Switching an existing installation from SQLite to Turso does not copy its existi
 .venv\Scripts\python.exe -m pytest
 ```
 
-90 tests cover BMR/TDEE, deficits/surpluses, safety floors and minor caps, macro/micro targets, unit conversions (katori/bowl/glass/roti/piece + density), recipe math, meal CRUD and daily totals, weight trends, AI validation/reconciliation with mocked Gemini responses, CSRF/auth isolation, exports, planner, recipes, the Turso adapter/configuration/seed-skip paths and the end-to-end onboarding → log → report flow.
+Tests cover BMR/TDEE, deficits/surpluses, safety floors and minor caps, macro/micro targets, unit conversions (katori/bowl/glass/roti/piece + density), recipe math, meal CRUD and daily totals, weight trends and editing, exercise estimates and logs, AI validation/reconciliation with mocked Gemini responses, CSRF/auth isolation, exports, recipes, the Turso adapter/configuration/seed-skip paths and the end-to-end onboarding → log → report flow.
 
 ## Project layout
 
@@ -86,7 +86,7 @@ src/
   turso.py          libSQL HTTP adapter with sqlite3-compatible rows/cursors
   data/foods_seed.py
   services/         nutrition, units, foods, recipes, gemini, tracking
-  routes/           auth, onboarding, dashboard, meals, ai, weight, recipes, reports, planner, settings
+  routes/           auth, onboarding, dashboard, meals, ai, weight, exercise, recipes, reports, settings
   templates/        Jinja templates (landing, auth, app shell, etc.)
   static/           style.css, app.js, self-hosted fonts, logo/favicons, manifest
 tests/              pytest suite

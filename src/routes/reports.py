@@ -46,6 +46,20 @@ def export_meals():
     return _csv_response(buf.getvalue(), f"poshtik-meals-{tracking.today()}.csv")
 
 
+@bp.route("/export/exercise.csv")
+@onboarded_required
+def export_exercise():
+    rows = query("SELECT * FROM exercise_entries WHERE user_id=? ORDER BY log_date, id", (g.user["id"],))
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["date", "activity_type", "exercise", "duration_min", "sets", "reps", "load_kg",
+                "speed_kmh", "incline_pct", "intensity", "estimated_kcal"])
+    for r in rows:
+        w.writerow([r["log_date"], r["activity_type"], r["name"], r["duration_min"], r["sets"],
+                    r["reps"], r["load_kg"], r["speed_kmh"], r["incline_pct"], r["intensity"], r["kcal"]])
+    return _csv_response(buf.getvalue(), f"poshtik-exercise-{tracking.today()}.csv")
+
+
 @bp.route("/export/weight.csv")
 @onboarded_required
 def export_weight():
@@ -68,9 +82,11 @@ def export_report():
     w = csv.writer(buf)
     w.writerow(["Weekly report", f"{rep['start_date']} to {rep['end_date']}"])
     w.writerow([])
-    w.writerow(["date", "logged", "kcal", "protein_g", "carbs_g", "fat_g", "fiber_g"])
+    w.writerow(["date", "logged", "kcal", "exercise_kcal", "protein_g", "carbs_g", "fat_g", "fiber_g"])
     for d in rep["days"]:
-        w.writerow([d["date"], "yes" if d["logged"] else "no", d["kcal"], d["protein_g"], d["carbs_g"], d["fat_g"], d["fiber_g"]])
+        w.writerow([d["date"], "yes" if d["logged"] else "no", d["kcal"], d["exercise_kcal"],
+                    d["protein_g"], d["carbs_g"], d["fat_g"], d["fiber_g"]])
+    w.writerow(["estimated_exercise_kcal_total", rep["exercise_kcal_total"]])
     w.writerow([])
     w.writerow(["average (logged days)", rep["avg"]["kcal"], rep["avg"]["protein_g"], rep["avg"]["carbs_g"],
                 rep["avg"]["fat_g"], rep["avg"]["fiber_g"]])
@@ -99,6 +115,7 @@ def export_data():
         "exported_at": tracking.today(),
         "profile": {k: v for k, v in (g.profile or {}).items() if k != "user_id"},
         "meals": [dict(r) for r in query("SELECT log_date, meal_type, name, grams, kcal, protein_g, carbs_g, fat_g, fiber_g, nutrients, source, confidence, notes FROM meal_entries WHERE user_id=?", (uid,))],
+        "exercise": [dict(r) for r in query("SELECT log_date, activity_type, name, duration_min, sets, reps, load_kg, speed_kmh, incline_pct, intensity, kcal FROM exercise_entries WHERE user_id=? ORDER BY log_date, id", (uid,))],
         "water": [dict(r) for r in query("SELECT log_date, ml FROM water_logs WHERE user_id=?", (uid,))],
         "weights": [dict(r) for r in query("SELECT log_date, weight_kg, waist_cm, body_fat_pct, notes FROM weight_logs WHERE user_id=?", (uid,))],
     }

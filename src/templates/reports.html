@@ -13,6 +13,7 @@
     <div class="inline">
       <a class="btn secondary small" href="{{ url_for('reports.export_report', end=end) }}">{{ icons.icon('download') }} Report CSV</a>
       <a class="btn secondary small" href="{{ url_for('reports.export_meals') }}">{{ icons.icon('download') }} Meals CSV</a>
+      <a class="btn secondary small" href="{{ url_for('reports.export_exercise') }}">{{ icons.icon('download') }} Exercise CSV</a>
     </div>
   </div>
 
@@ -42,6 +43,8 @@
           <div class="bar {{ 'over' if p > 110 else '' }}"><span style="width: {{ [p, 100]|min }}%; background: var(--{{ 'protein' if key == 'protein_g' else 'carbs' if key == 'carbs_g' else 'fat' if key == 'fat_g' else 'fiber' if key == 'fiber_g' else 'brand' }})"></span></div>
         </div>
       {% endfor %}
+      <div class="mini-item"><span>Estimated exercise burn this week</span><b>{{ report.exercise_kcal_total|n0 }} kcal</b></div>
+      <p class="hint">Exercise estimates are shown separately and are not subtracted from food intake.</p>
       {% if report.logged_days == 0 %}<div class="alert info">No meals logged this week, so averages are not shown. Consistency score is 0 until you log.</div>{% endif %}
     </section>
   </div>

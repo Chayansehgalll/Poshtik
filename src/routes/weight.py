@@ -11,6 +11,15 @@ bp = Blueprint("weight", __name__)
 def weight_page():
     uid = g.user["id"]
     profile = g.profile
+    selected_date = tracking.parse_date(request.args.get("date"), tracking.today())
+    if selected_date > tracking.today():
+        selected_date = tracking.today()
+    selected_row = query_one("SELECT * FROM weight_logs WHERE user_id=? AND log_date=?",
+                             (uid, selected_date))
+    selected = dict(selected_row) if selected_row else None
+    if selected:
+        selected["waist_in"] = (tracking.cm_to_inches(selected["waist_cm"])
+                                if selected["waist_cm"] is not None else None)
     targets = tracking.effective_targets(uid, profile)
     overview = tracking.weight_overview(uid, profile, targets)
     if overview.get("waist_cm") is not None:
@@ -19,7 +28,8 @@ def weight_page():
     for log in logs:
         log["waist_in"] = (tracking.cm_to_inches(log["waist_cm"])
                            if log["waist_cm"] is not None else None)
-    return render_template("weight.html", overview=overview, logs=logs, targets=targets, today=tracking.today())
+    return render_template("weight.html", overview=overview, logs=logs, targets=targets,
+                           today=tracking.today(), selected_date=selected_date, selected=selected)
 
 
 @bp.route("/weight", methods=["POST"])
@@ -27,18 +37,21 @@ def weight_page():
 def add_weight_form():
     uid = g.user["id"]
     f = request.form
+    log_date = tracking.parse_date(f.get("log_date"), tracking.today())
     def num(k):
         v = (f.get(k) or "").strip()
         return float(v) if v else None
     try:
         waist_in = num("waist_in")
         waist_cm = tracking.inches_to_cm(waist_in) if waist_in is not None else None
-        tracking.add_weight(uid, f.get("log_date"), num("weight_kg"), waist_cm,
-                            num("body_fat_pct"), (f.get("notes") or "").strip()[:200] or None)
-        flash("Measurement saved. Targets update from your 7-day weight trend.", "success")
+        existing = query_one("SELECT id FROM weight_logs WHERE user_id=? AND log_date=?", (uid, log_date))
+        save = tracking.update_weight if existing else tracking.add_weight
+        save(uid, log_date, num("weight_kg"), waist_cm,
+             num("body_fat_pct"), (f.get("notes") or "").strip()[:200] or None)
+        flash("Measurement updated." if existing else "Measurement saved.", "success")
     except ValueError as e:
         flash(str(e), "error")
-    return redirect(url_for("weight.weight_page"))
+    return redirect(url_for("weight.weight_page", date=log_date))
 
 
 @bp.route("/api/weight", methods=["POST"])

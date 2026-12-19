@@ -150,23 +150,6 @@ def test_weekly_report_empty_and_with_data(app, uid):
         assert 0 < r2["consistency_score"] <= 100
 
 
-def test_plan_day_targets_and_grocery(app, uid):
-    with app.app_context():
-        prof = _profile()
-        targets = nutrition.calculate_targets(prof)
-        plan = tracking.plan_day(targets, diet="vegetarian", prefer_cuisine="north")
-        assert len(plan["meals"]) == 4
-        assert plan["totals"]["kcal"] > 0
-        assert plan["grocery_list"]
-        names = [g["name"] for g in plan["grocery_list"]]
-        assert len(names) == len(set(names))
-        assert all("grams" not in g or g["grams"] > 0 for g in plan["grocery_list"])
-        veg = tracking.plan_day(targets, diet="vegan")
-        for m in veg["meals"]:
-            for it in m["items"]:
-                assert "nonveg" not in it["name"].lower()
-
-
 def test_user_sizes_and_profile_roundtrip(app, uid):
     with app.app_context():
         s = tracking.user_sizes({"katori_ml": 200})

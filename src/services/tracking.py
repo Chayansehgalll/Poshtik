@@ -203,9 +203,8 @@ def _trend(points: list[tuple[str, float]], window_days: int = 7):
     return out
 
 
-def add_weight(user_id: int, log_date: str | None, weight_kg: float | None = None,
-               waist_cm: float | None = None, body_fat_pct: float | None = None,
-               notes: str | None = None) -> None:
+def _validated_weight_values(log_date: str | None, weight_kg: float | None,
+                             waist_cm: float | None, body_fat_pct: float | None):
     d = parse_date(log_date)
     if d > today():
         raise ValueError("Cannot log weight for a future date")
@@ -223,6 +222,15 @@ def add_weight(user_id: int, log_date: str | None, weight_kg: float | None = Non
             raise ValueError("Body fat % must be between 2 and 75")
     if weight_kg is None and waist_cm is None and body_fat_pct is None:
         raise ValueError("Enter at least one measurement")
+    return d, weight_kg, waist_cm, body_fat_pct
+
+
+def add_weight(user_id: int, log_date: str | None, weight_kg: float | None = None,
+               waist_cm: float | None = None, body_fat_pct: float | None = None,
+               notes: str | None = None) -> None:
+    d, weight_kg, waist_cm, body_fat_pct = _validated_weight_values(
+        log_date, weight_kg, waist_cm, body_fat_pct,
+    )
     execute(
         """INSERT INTO weight_logs (user_id, log_date, weight_kg, waist_cm, body_fat_pct, notes)
            VALUES (?,?,?,?,?,?)
@@ -232,6 +240,21 @@ def add_weight(user_id: int, log_date: str | None, weight_kg: float | None = Non
              body_fat_pct=COALESCE(excluded.body_fat_pct, weight_logs.body_fat_pct),
              notes=COALESCE(excluded.notes, weight_logs.notes)""",
         (user_id, d, weight_kg, waist_cm, body_fat_pct, notes),
+    )
+
+
+def update_weight(user_id: int, log_date: str | None, weight_kg: float | None = None,
+                  waist_cm: float | None = None, body_fat_pct: float | None = None,
+                  notes: str | None = None) -> None:
+    d, weight_kg, waist_cm, body_fat_pct = _validated_weight_values(
+        log_date, weight_kg, waist_cm, body_fat_pct,
+    )
+    if not query_one("SELECT id FROM weight_logs WHERE user_id=? AND log_date=?", (user_id, d)):
+        raise ValueError("No measurement exists for that date to edit.")
+    execute(
+        """UPDATE weight_logs SET weight_kg=?, waist_cm=?, body_fat_pct=?, notes=?
+           WHERE user_id=? AND log_date=?""",
+        (weight_kg, waist_cm, body_fat_pct, (notes or "")[:200] or None, user_id, d),
     )
 
 
@@ -342,6 +365,8 @@ def daily_summary(user_id: int, log_date: str, profile: dict, targets: dict) -> 
     kcal_target = t["kcal"]
     consumed = agg["totals"]["kcal"]
     water = water_total(user_id, log_date)
+    from src.services.exercise import day_summary as exercise_day_summary
+    exercise_summary = exercise_day_summary(user_id, log_date)
     return {
         "date": log_date, "entries": entries, "meals": group_by_meal(entries),
         "totals": {k: round(v, 2) for k, v in agg["totals"].items()},
@@ -349,6 +374,8 @@ def daily_summary(user_id: int, log_date: str, profile: dict, targets: dict) -> 
         "calorie_target": kcal_target, "calories_consumed": round(consumed, 0),
         "calories_remaining": round(kcal_target - consumed, 0),
         "calories_over": round(max(consumed - kcal_target, 0), 0),
+        "exercise_kcal": exercise_summary["total_kcal"],
+        "exercise_entries": exercise_summary["entries"],
         "macros": macros, "micro_groups": micro_groups,
         "water_ml": round(water, 0), "water_target_ml": t.get("water_ml"),
         "water_pct": round(water / t["water_ml"] * 100, 0) if t.get("water_ml") else None,
@@ -371,6 +398,8 @@ def weekly_report(user_id: int, end_date: str | None = None) -> dict:
     by_day = defaultdict(list)
     for e in entries:
         by_day[e["log_date"]].append(e)
+    from src.services.exercise import totals_by_day
+    exercise_by_day = totals_by_day(user_id, days[0], days[-1])
     logged_days = [d for d in days if by_day.get(d)]
     day_totals = []
     for d in days:
@@ -378,7 +407,8 @@ def weekly_report(user_id: int, end_date: str | None = None) -> dict:
         day_totals.append({"date": d, "logged": bool(by_day.get(d)),
                            "kcal": round(agg["totals"]["kcal"]), "protein_g": round(agg["totals"]["protein_g"], 1),
                            "carbs_g": round(agg["totals"]["carbs_g"], 1), "fat_g": round(agg["totals"]["fat_g"], 1),
-                           "fiber_g": round(agg["totals"]["fiber_g"], 1)})
+                           "fiber_g": round(agg["totals"]["fiber_g"], 1),
+                           "exercise_kcal": exercise_by_day.get(d, 0)})
     n = max(len(logged_days), 1)
     avg = {
         "kcal": round(sum(x["kcal"] for x in day_totals if x["logged"]) / n) if logged_days else 0,
@@ -450,6 +480,7 @@ def weekly_report(user_id: int, end_date: str | None = None) -> dict:
     return {
         "start_date": days[0], "end_date": days[-1], "days": day_totals,
         "logged_days": len(logged_days), "avg": avg, "targets": targets,
+        "exercise_kcal_total": sum(exercise_by_day.values()),
         "weight_change": weight_change, "weight_trend": trend_w, "gaps": gaps,
         "consistency_score": score, "suggestions": suggestions,
         "disclaimer": "Weekly reports are estimates from your logs. They are educational and are not a diagnosis or medical advice.",
@@ -533,221 +564,3 @@ def insights(user_id: int, days: int = 30) -> dict:
         "known": agg["known"],
         "disclaimer": "Based only on foods you logged; missing foods or missing database nutrients can make intakes look lower than they are. Not a deficiency diagnosis.",
     }
-
-
-# ---------------------------------------------------------------- meal suggestions
-DIET_ALLOWED = {
-    "vegan": {"vegan"},
-    "vegetarian": {"vegan", "vegetarian"},
-    "eggetarian": {"vegan", "vegetarian", "eggetarian"},
-    "nonveg": {"vegan", "vegetarian", "eggetarian", "nonveg"},
-    "all": {"vegan", "vegetarian", "eggetarian", "nonveg"},
-}
-
-MEAL_POOL_TAGS = {
-    "breakfast": {"breakfast", "protein", "staple", "fruit", "beverage"},
-    "lunch": {"staple", "protein", "side", "dal", "rice"},
-    "dinner": {"staple", "protein", "side", "dal", "lowcal"},
-    "snacks": {"snack", "fruit", "beverage", "protein", "lowcal"},
-}
-
-
-def _allowed_foods(diet: str, allergies: str, pool_tags: set[str], prefer_cuisine: str | None = None,
-                   include_supplements: bool = False) -> list[dict]:
-    allowed = DIET_ALLOWED.get(diet or "all", DIET_ALLOWED["all"])
-    allergy_terms = [a.strip().lower() for a in (allergies or "").split(",") if a.strip()]
-    out = []
-    for f in food_svc.all_foods():
-        if f["diet"] not in allowed:
-            continue
-        tags = set((f["tags"] or "").split())
-        if f["category"] in ("restaurant", "sweet", "condiment", "fat"):
-            continue
-        hay = (f["name"] + " " + (f["aliases"] or "")).lower()
-        is_supplement = "whey" in hay or "protein powder" in hay or "protein supplement" in hay
-        if is_supplement and not include_supplements:
-            continue
-        # Meal plans use real dishes, not raw ingredients (raw dal, flour, etc.)
-        if not is_supplement and (f["state"] == "raw" or "ingredient" in tags):
-            continue
-        if not (tags & pool_tags) and f["category"] not in ("bread", "rice", "dal", "veg", "dairy", "fruit", "egg", "meat", "fish", "snack", "nut", "legume", "packaged"):
-            continue
-        if any(a in hay for a in allergy_terms):
-            continue
-        n = f["nutrients"]
-        if not n.get("kcal") or n["kcal"] <= 0:
-            continue
-        out.append(f)
-    if prefer_cuisine:
-        out.sort(key=lambda f: (0 if f["cuisine"] == prefer_cuisine else 1, f["name"]))
-    return out
-
-
-def suggest_meal(remaining_kcal: float, protein_remaining_g: float, meal_type: str,
-                 diet: str = "vegetarian", allergies: str = "", prefer_cuisine: str | None = None,
-                 include_supplements: bool = False, exclude_ids: set | None = None) -> dict:
-    """Build a realistic Indian plate for the meal from a template, scaled to the budget. Deterministic."""
-    remaining_kcal = max(float(remaining_kcal or 0), 150)
-    pool = _allowed_foods(diet, allergies, MEAL_POOL_TAGS.get(meal_type, MEAL_POOL_TAGS["lunch"]),
-                          prefer_cuisine, include_supplements)
-    if exclude_ids:
-        pool = [f for f in pool if f["id"] not in exclude_ids]
-    if not pool:
-        return {"items": [], "totals": {}, "note": "No foods matched your preferences."}
-
-    def tags_of(f):
-        return set((f["tags"] or "").split())
-
-    def prot_density(f):
-        n = f["nutrients"]
-        return -((n.get("protein_g") or 0) * 4 / max(n["kcal"], 1))
-
-    def key_for(base_key):
-        def _key(f):
-            cu = 0 if (prefer_cuisine and f["cuisine"] == prefer_cuisine) else 1
-            return (base_key(f), cu, f["name"])
-        return _key
-
-    # Each slot: (candidate predicate, sort key, share of meal budget, max grams)
-    def is_base_breakfast(f):
-        return "breakfast" in tags_of(f) or f["category"] in ("bread", "rice") and "breakfast" in tags_of(f)
-
-    def is_protein(f):
-        return "protein" in tags_of(f) or f["category"] in ("egg", "meat", "fish")
-
-    def is_dal(f):
-        return f["category"] == "dal"
-
-    def is_staple(f):
-        return f["category"] in ("bread", "rice") and "staple" in tags_of(f)
-
-    def is_light_protein(f):
-        return is_protein(f) and f["category"] not in ("meat", "fish")
-
-    def is_veg(f):
-        return (f["category"] == "veg" and f["category"] != "sweet") or ("side" in tags_of(f) and f["category"] != "dairy")
-
-    def is_fruit_bev(f):
-        return f["category"] == "fruit" or "fruit" in tags_of(f) or (f["category"] == "beverage" and "lowcal" in tags_of(f))
-
-    def is_snack(f):
-        return f["category"] in ("fruit", "nut") or "lowcal" in tags_of(f) or ("snack" in tags_of(f) and "fried" not in tags_of(f) and "streetfood" not in tags_of(f))
-
-    breakfast_key = key_for(lambda f: (1 if "fried" in tags_of(f) else 0, -(f["nutrients"].get("fiber_g") or 0)))
-    healthy_key = key_for(lambda f: (1 if "fried" in tags_of(f) else 0, -(f["nutrients"].get("fiber_g") or 0)))
-    protein_key = key_for(prot_density)
-    staple_key = key_for(lambda f: (1 if "fried" in tags_of(f) else 0,
-                                    0 if ("roti" in f["name"].lower() or "phulka" in f["name"].lower()) else 1 if f["category"] == "rice" else 2))
-
-    if meal_type == "breakfast":
-        slots = [(is_base_breakfast, breakfast_key, 0.50, 300), (is_light_protein, protein_key, 0.35, 200), (is_fruit_bev, healthy_key, 0.15, 250)]
-    elif meal_type == "snacks":
-        slots = [(is_snack, healthy_key, 0.50, 250), (is_light_protein, protein_key, 0.50, 200)]
-    elif meal_type == "dinner":
-        slots = [(is_staple, staple_key, 0.35, 250), (lambda f: is_protein(f) or is_dal(f), protein_key, 0.35, 200), (is_veg, healthy_key, 0.30, 250)]
-    else:
-        slots = [(is_staple, staple_key, 0.40, 250), (lambda f: is_dal(f) or is_protein(f), protein_key, 0.35, 200), (is_veg, healthy_key, 0.25, 250)]
-
-    picked = []
-    chosen_ids = set()
-    for pred, key, share, max_g in slots:
-        cands = [f for f in pool if f["id"] not in chosen_ids and pred(f)]
-        if not cands:
-            continue
-        cands.sort(key=key)
-        f = cands[0]
-        chosen_ids.add(f["id"])
-        picked.append({"food": f, "share": share, "max_g": max_g})
-
-    if not picked:
-        return {"items": [], "totals": {}, "note": "No foods matched your preferences."}
-
-    # Start from one standard serving per item, then scale to the meal budget with sensible caps.
-    desired = []
-    for p in picked:
-        f = p["food"]
-        serving = float(f.get("serving_grams") or 100)
-        desired.append(serving * (f["nutrients"]["kcal"] / 100.0))
-    desired_total = sum(desired) or 1.0
-    factor = remaining_kcal / desired_total
-    chosen = []
-    kcal_used = 0.0
-    for p, d_kcal in zip(picked, desired):
-        f = p["food"]
-        n = f["nutrients"]
-        serving = float(f.get("serving_grams") or 100)
-        grams = serving * factor
-        grams = max(20.0, min(float(p["max_g"]), grams))
-        grams = round(grams, 1)
-        item_kcal = n["kcal"] * grams / 100.0
-        if kcal_used + item_kcal > remaining_kcal and item_kcal > 0:
-            grams = round(max(20.0, (remaining_kcal - kcal_used) / n["kcal"] * 100.0), 1)
-            item_kcal = n["kcal"] * grams / 100.0
-        if kcal_used + item_kcal > remaining_kcal * 1.02:
-            continue
-        kcal_used += item_kcal
-        scaled = scale_nutrients(n, grams)
-        chosen.append({
-            "food_id": f["id"], "name": f["name"], "grams": grams,
-            "serving_text": _serving_text(f, grams), "nutrients": scaled,
-            "kcal": round(scaled.get("kcal") or 0), "protein_g": round(scaled.get("protein_g") or 0, 1),
-        })
-
-    agg = aggregate_nutrients([{"nutrients": c["nutrients"]} for c in chosen])
-    return {
-        "meal_type": meal_type, "items": chosen,
-        "totals": {k: round(agg["totals"][k], 1) for k in ("kcal", "protein_g", "carbs_g", "fat_g", "fiber_g")},
-        "budget_kcal": round(remaining_kcal), "protein_remaining_g": round(protein_remaining_g or 0, 1),
-        "note": "Suggestion uses your remaining budget and dietary preference. Adjust portions to your kitchen measures; oil/ghee used in cooking adds extra calories.",
-    }
-
-
-def _serving_text(f: dict, grams: float) -> str:
-    sg = float(f.get("serving_grams") or 100)
-    for s in f.get("servings") or []:
-        if s.get("grams") and abs(float(s["grams"]) - sg) < 0.01:
-            qty = grams / float(s["grams"])
-            label = s.get("label") or "serving"
-            if abs(qty - round(qty)) < 0.08:
-                return f"{round(qty)} {label}"
-            return f"{qty:.1f} × {label} ({round(grams)} g)"
-    return f"{round(grams)} g"
-
-
-def plan_day(targets: dict, diet: str = "vegetarian", allergies: str = "", prefer_cuisine: str | None = None,
-             include_supplements: bool = False) -> dict:
-    t = targets["targets"]
-    split = {"breakfast": 0.25, "lunch": 0.35, "snacks": 0.10, "dinner": 0.30}
-    meals = []
-    used = set()
-    for mt, frac in split.items():
-        budget = t["kcal"] * frac
-        prot = t["protein_g"] * frac
-        sug = suggest_meal(budget, prot, mt, diet, allergies, prefer_cuisine, include_supplements, used)
-        # avoid repeating the same food across meals when other options exist
-        for it in sug.get("items", []):
-            if it.get("food_id"):
-                used.add(it["food_id"])
-        meals.append(sug)
-    total = {k: round(sum(m["totals"].get(k, 0) for m in meals), 1) for k in ("kcal", "protein_g", "carbs_g", "fat_g", "fiber_g")}
-    grocery = _grocery_from_plan(meals)
-    return {
-        "date": today(), "diet": diet, "meals": meals, "totals": total,
-        "target_kcal": t["kcal"], "target_protein_g": t["protein_g"],
-        "include_supplements": bool(include_supplements),
-        "grocery_list": grocery,
-        "note": "A starting-point plan, not a prescription. Cooking oil/ghee, spices and extras change totals — log them when you eat.",
-        "disclaimer": "Values are estimates. Adjust portions to match your hunger and routine.",
-    }
-
-
-def _grocery_from_plan(meals: list[dict]) -> list[dict]:
-    agg = {}
-    for m in meals:
-        for it in m.get("items", []):
-            key = it["name"]
-            agg.setdefault(key, {"name": key, "grams": 0.0, "meals": set()})
-            agg[key]["grams"] += float(it["grams"])
-            agg[key]["meals"].add(m["meal_type"])
-    return [{"name": v["name"], "grams": round(v["grams"], 1), "meals": sorted(v["meals"])}
-            for v in sorted(agg.values(), key=lambda x: x["name"])]

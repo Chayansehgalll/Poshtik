@@ -173,8 +173,8 @@ def test_weight_api_accepts_inches(user, headers):
     assert r.status_code == 400
 
 
-def test_reports_and_exports(user, csrf, headers):
-    user.post("/weight", data={"waist_in": "35.4", "_csrf": csrf})
+def test_reports_and_exports(user, headers):
+    user.post("/weight", data={"waist_in": "35.4", "_csrf": headers["X-CSRF-Token"]})
     user.post("/api/meals/add", json={"name": "Poha", "grams": 200, "meal_type": "breakfast",
                                       "nutrients": {"kcal": 270, "protein_g": 6, "carbs_g": 45, "fat_g": 7}}, headers=headers)
     assert user.get("/reports").status_code == 200
@@ -195,7 +195,7 @@ def test_reports_and_exports(user, csrf, headers):
 
 
 def test_exports_require_auth(client):
-    for p in ("/export/meals.csv", "/export/weight.csv", "/export/report.csv", "/export/data.json"):
+    for p in ("/export/meals.csv", "/export/exercise.csv", "/export/weight.csv", "/export/report.csv", "/export/data.json"):
         r = client.get(p)
         assert r.status_code == 302 and "/login" in r.headers["Location"]
 
@@ -267,36 +267,6 @@ def test_coach_stream_deltas_and_sanitizes(app, user, headers, monkeypatch):
     assert "*" not in done["answer"]
 
 
-def test_planner_api(user, headers):
-    page = user.get("/planner")
-    assert page.status_code == 200
-    assert b"plan-supplements" in page.data
-    r = user.post("/api/planner", json={"diet": "vegetarian", "cuisine": "south"}, headers=headers)
-    assert r.status_code == 200
-    plan = r.get_json()["plan"]
-    assert plan["meals"] and plan["grocery_list"] and plan["totals"]["kcal"] > 0
-    r = user.post("/api/planner", json={"diet": "not-a-diet"}, headers=headers)
-    assert r.status_code == 400
-
-
-def test_planner_skips_whey_unless_requested(app):
-    from src.services import tracking, foods
-    with app.app_context():
-        tags = tracking.MEAL_POOL_TAGS["lunch"]
-        default_pool = tracking._allowed_foods("vegetarian", "", tags)
-        assert default_pool
-        assert not any("whey" in f["name"].lower() for f in default_pool)
-        assert all(f["state"] != "raw" for f in default_pool)
-        supp_pool = tracking._allowed_foods("vegetarian", "", tags, None, True)
-        assert any("whey" in f["name"].lower() for f in supp_pool)
-        # The plan does not repeat the exact same food in every meal
-        tgt = {"targets": {"kcal": 2000, "protein_g": 110, "carbs_g": 220, "fat_g": 55, "fiber_g": 30}}
-        plan = tracking.plan_day(tgt, "vegetarian")
-        names = [it["name"].lower() for m in plan["meals"] for it in m["items"]]
-        assert names and not any("whey" in n for n in names)
-        assert len(set(names)) == len(names)
-
-
 def test_coach_reset_clears_saved_messages(app, user, headers, monkeypatch):
     from src.services import gemini
     monkeypatch.setattr(gemini, "get_api_key", lambda: "test-key")
@@ -329,13 +299,32 @@ def test_recipes_pages_and_creation(user, fresh, headers):
     assert "Test khichdi" in r.get_data(as_text=True)
 
 
-def test_foods_browser(user):
-    r = user.get("/foods")
-    assert r.status_code == 200
-    r = user.get("/foods?q=dal")
-    assert r.status_code == 200
+def test_standalone_food_browser_removed_but_meal_search_remains(user):
+    assert user.get("/foods").status_code == 404
+    r = user.get("/api/foods/search?q=dal")
+    assert r.status_code == 200 and r.get_json()["items"]
     r = user.get("/api/foods/999999")
     assert r.status_code == 404
+
+
+def test_weight_page_prefills_and_updates_existing_date(user, headers, app):
+    today = date.today().isoformat()
+    r = user.get(f"/weight?date={today}")
+    assert r.status_code == 200
+    assert b'name="weight_kg" step="0.1" min="20" max="400" inputmode="decimal" value="78.0"' in r.data
+    r = user.post("/weight", data={
+        "_csrf": headers["X-CSRF-Token"], "log_date": today, "weight_kg": "77.4",
+        "waist_in": "35.0", "body_fat_pct": "", "notes": "edited",
+    })
+    assert r.status_code == 302 and f"date={today}" in r.headers["Location"]
+    with user.session_transaction() as session:
+        uid = session["user_id"]
+    with app.app_context():
+        from src.db import query, query_one
+        rows = query("SELECT * FROM weight_logs WHERE user_id=? AND log_date=?", (uid, today))
+        assert len(rows) == 1
+        assert rows[0]["weight_kg"] == pytest.approx(77.4)
+        assert rows[0]["notes"] == "edited"
 
 
 def test_settings_update_and_units(user, fresh):

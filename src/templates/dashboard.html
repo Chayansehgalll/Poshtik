@@ -172,6 +172,27 @@
     </section>
 
     <section class="card">
+      <div class="card-head">
+        <h2>Exercise</h2>
+        <a class="btn ghost small" href="{{ url_for('exercise.exercise_page', date=d) }}">Log workout</a>
+      </div>
+      <div class="mini-item"><span>Estimated calories burned</span><b>{{ summary.exercise_kcal|n0 }} kcal</b></div>
+      {% if summary.exercise_entries %}
+      <div class="mini-list" style="margin-top:8px">
+        {% for e in summary.exercise_entries[:4] %}
+        <div class="mini-item">
+          <span>{{ e.name }} <span class="muted">· {{ e.duration_min|n0 }} min</span></span>
+          <b>{{ e.kcal|n0 }} kcal</b>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="hint">Log walking or strength training to see today's estimate.</p>
+      {% endif %}
+      <p class="hint">Burn estimates are approximate and do not change your food calorie target.</p>
+    </section>
+
+    <section class="card">
       <div class="card-head"><h2>Weight trend</h2><a href="{{ url_for('weight.weight_page') }}" class="btn ghost small">Details</a></div>
       {% if overview.has_data %}
         <div class="stat-grid" style="grid-template-columns:1fr 1fr">
@@ -235,7 +256,6 @@
       {% endif %}
       <div class="quick-actions">
         <a class="btn secondary small" href="{{ url_for('recipes.new_recipe') }}">Create a recipe</a>
-        <a class="btn secondary small" href="{{ url_for('planner.planner_page') }}">Meal suggestions</a>
       </div>
     </section>
   </div>

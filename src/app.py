@@ -80,9 +80,9 @@ def create_app(test_config: dict | None = None) -> Flask:
     dbmod.init_db(app)
     dbmod.init_app(app)
 
-    from src.routes import auth, onboarding, dashboard, meals, ai, weight, recipes, reports, planner, settings
+    from src.routes import auth, onboarding, dashboard, meals, ai, weight, recipes, reports, settings, exercise
     for bp in (auth.bp, onboarding.bp, dashboard.bp, meals.bp, ai.bp, weight.bp, recipes.bp,
-               reports.bp, planner.bp, settings.bp):
+               reports.bp, settings.bp, exercise.bp):
         app.register_blueprint(bp)
 
     @app.before_request
