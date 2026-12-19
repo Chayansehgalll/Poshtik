@@ -106,6 +106,12 @@ class TursoConnection:
         result = self._client.execute(sql, _clean_params(params))
         return Cursor(result)
 
+    def query_batch(self, statements: list[tuple[str, tuple | list]]) -> list[list[Row]]:
+        stmts = [(sql, _clean_params(params)) for sql, params in statements]
+        if not stmts:
+            return []
+        return [Cursor(result).fetchall() for result in self._client.batch(stmts)]
+
     def executescript(self, script: str) -> None:
         stmts = split_statements(script)
         if stmts:

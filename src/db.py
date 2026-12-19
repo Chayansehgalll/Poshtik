@@ -214,6 +214,14 @@ def query(sql: str, params: tuple | list = ()) -> list:
     return get_db().execute(sql, params).fetchall()
 
 
+def query_batch(statements: list[tuple[str, tuple | list]]) -> list[list]:
+    db = get_db()
+    batch = getattr(db, "query_batch", None)
+    if batch:
+        return batch(statements)
+    return [db.execute(sql, params).fetchall() for sql, params in statements]
+
+
 def query_one(sql: str, params: tuple | list = ()):
     return get_db().execute(sql, params).fetchone()
 

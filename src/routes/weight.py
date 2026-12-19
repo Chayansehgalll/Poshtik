@@ -14,13 +14,12 @@ def weight_page():
     selected_date = tracking.parse_date(request.args.get("date"), tracking.today())
     if selected_date > tracking.today():
         selected_date = tracking.today()
-    selected_row = query_one("SELECT * FROM weight_logs WHERE user_id=? AND log_date=?",
-                             (uid, selected_date))
+    logs = tracking.weight_logs(uid)
+    selected_row = next((log for log in logs if log["log_date"] == selected_date), None)
     selected = dict(selected_row) if selected_row else None
     if selected:
         selected["waist_in"] = (tracking.cm_to_inches(selected["waist_cm"])
                                 if selected["waist_cm"] is not None else None)
-    logs = tracking.weight_logs(uid)
     trend_weight = tracking.latest_trend_weight(uid, logs)
     targets = tracking.effective_targets(uid, profile, trend_weight or profile.get("weight_kg"))
     overview = tracking.weight_overview(uid, profile, targets, logs=logs)

@@ -16,12 +16,16 @@ def exercise_page():
         d = tracking.today()
     error = None
     form_data = request.form if request.method == "POST" else {}
-    body_weight = tracking.latest_trend_weight(g.user["id"]) or (g.profile or {}).get("weight_kg")
 
     if request.method == "POST":
         d = tracking.parse_date(request.form.get("log_date"), d)
         if d > tracking.today():
             d = tracking.today()
+
+    data = exercise.page_data(g.user["id"], d)
+    body_weight = data["trend_weight"] or (g.profile or {}).get("weight_kg")
+
+    if request.method == "POST":
         try:
             if not body_weight:
                 raise ValueError("Add your current weight in your profile before logging exercise.")
@@ -32,11 +36,8 @@ def exercise_page():
             flash("Exercise logged. Calorie burn is an estimate and is shown separately from food calories.", "success")
             return redirect(url_for("exercise.exercise_page", date=d))
 
-    summary = exercise.day_summary(g.user["id"], d)
-    history = exercise.history(g.user["id"])
-    if summary["entries"] and not any(day["log_date"] == d for day in history):
-        history.append({"log_date": d, "entries": summary["entries"], "total_kcal": summary["total_kcal"]})
-        history.sort(key=lambda day: day["log_date"], reverse=True)
+    summary = data["summary"]
+    history = data["history"]
     for day in history:
         day["date_label"] = date.fromisoformat(day["log_date"]).strftime("%A, %B %d, %Y")
     prev_d = (date.fromisoformat(d) - timedelta(days=1)).isoformat()

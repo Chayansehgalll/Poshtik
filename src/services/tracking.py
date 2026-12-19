@@ -6,7 +6,7 @@ import math
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 
-from src.db import execute, query, query_one
+from src.db import execute, query, query_one, query_batch
 from src.services.nutrition import (
     NUTRIENTS, aggregate_nutrients, calculate_targets, scale_nutrients, status_for,
 )
@@ -334,8 +334,10 @@ def latest_trend_weight(user_id: int, logs: list[dict] | None = None) -> float |
 
 
 # ---------------------------------------------------------------- daily summary
-def daily_summary(user_id: int, log_date: str, profile: dict, targets: dict) -> dict:
-    entries = get_entries(user_id, log_date)
+def daily_summary(user_id: int, log_date: str, profile: dict, targets: dict, *,
+                  entries: list[dict] | None = None, water_ml: float | None = None,
+                  exercise_entries: list[dict] | None = None) -> dict:
+    entries = get_entries(user_id, log_date) if entries is None else entries
     agg = aggregate_nutrients(entries)
     t = targets["targets"]
     macros = []
@@ -366,9 +368,12 @@ def daily_summary(user_id: int, log_date: str, profile: dict, targets: dict) -> 
         micro_groups["other"].append(st)
     kcal_target = t["kcal"]
     consumed = agg["totals"]["kcal"]
-    water = water_total(user_id, log_date)
-    from src.services.exercise import day_summary as exercise_day_summary
-    exercise_summary = exercise_day_summary(user_id, log_date)
+    if water_ml is None:
+        water_ml = water_total(user_id, log_date)
+    if exercise_entries is None:
+        from src.services.exercise import day_summary as exercise_day_summary
+        exercise_entries = exercise_day_summary(user_id, log_date)["entries"]
+    exercise_kcal = round(sum(float(entry["kcal"] or 0) for entry in exercise_entries))
     return {
         "date": log_date, "entries": entries, "meals": group_by_meal(entries),
         "totals": {k: round(v, 2) for k, v in agg["totals"].items()},
@@ -376,11 +381,11 @@ def daily_summary(user_id: int, log_date: str, profile: dict, targets: dict) -> 
         "calorie_target": kcal_target, "calories_consumed": round(consumed, 0),
         "calories_remaining": round(kcal_target - consumed, 0),
         "calories_over": round(max(consumed - kcal_target, 0), 0),
-        "exercise_kcal": exercise_summary["total_kcal"],
-        "exercise_entries": exercise_summary["entries"],
+        "exercise_kcal": exercise_kcal,
+        "exercise_entries": exercise_entries,
         "macros": macros, "micro_groups": micro_groups,
-        "water_ml": round(water, 0), "water_target_ml": t.get("water_ml"),
-        "water_pct": round(water / t["water_ml"] * 100, 0) if t.get("water_ml") else None,
+        "water_ml": round(water_ml, 0), "water_target_ml": t.get("water_ml"),
+        "water_pct": round(water_ml / t["water_ml"] * 100, 0) if t.get("water_ml") else None,
         "targets": targets,
     }
 
@@ -525,13 +530,10 @@ def recent_entries(user_id: int, limit: int = 12) -> list[dict]:
     return [_row_entry(r) for r in rows]
 
 
-def frequent_foods(user_id: int, limit: int = 8, days: int = 30) -> list[dict]:
-    since = (date.today() - timedelta(days=days)).isoformat()
-    rows = query("SELECT * FROM meal_entries WHERE user_id=? AND log_date>=?", (user_id, since))
+def frequent_foods_from_entries(entries: list[dict], limit: int = 8) -> list[dict]:
     counts = Counter()
     sample = {}
-    for r in rows:
-        e = _row_entry(r)
+    for e in entries:
         key = (e["name"], e["food_id"], e["grams"], e["meal_type"])
         counts[key] += 1
         sample.setdefault(key, e)
@@ -541,6 +543,39 @@ def frequent_foods(user_id: int, limit: int = 8, days: int = 30) -> list[dict]:
         e["count"] = c
         out.append(e)
     return out
+
+
+def frequent_foods(user_id: int, limit: int = 8, days: int = 30) -> list[dict]:
+    since = (date.today() - timedelta(days=days)).isoformat()
+    rows = query("SELECT * FROM meal_entries WHERE user_id=? AND log_date>=? ORDER BY id",
+                 (user_id, since))
+    return frequent_foods_from_entries([_row_entry(r) for r in rows], limit)
+
+
+def dashboard_data(user_id: int, log_date: str, limit: int = 8) -> dict:
+    since = (date.today() - timedelta(days=30)).isoformat()
+    results = query_batch([
+        ("SELECT * FROM weight_logs WHERE user_id=? ORDER BY log_date", (user_id,)),
+        ("SELECT * FROM meal_entries WHERE user_id=? AND log_date=? ORDER BY id", (user_id, log_date)),
+        ("SELECT COALESCE(SUM(ml),0) AS total FROM water_logs WHERE user_id=? AND log_date=?",
+         (user_id, log_date)),
+        ("""SELECT id, log_date, activity_type, name, duration_min, sets, reps, load_kg,
+                   speed_kmh, incline_pct, intensity, kcal
+            FROM exercise_entries WHERE user_id=? AND log_date=? ORDER BY id DESC""",
+         (user_id, log_date)),
+        ("SELECT * FROM meal_entries WHERE user_id=? ORDER BY id DESC LIMIT ?", (user_id, limit)),
+        ("SELECT * FROM meal_entries WHERE user_id=? AND log_date>=? ORDER BY id", (user_id, since)),
+    ])
+    weight_logs, meal_rows, water_rows, exercise_rows, recent_rows, frequent_rows = results
+    entries = [_row_entry(row) for row in meal_rows]
+    return {
+        "weight_logs": [dict(row) for row in weight_logs],
+        "entries": entries,
+        "water_ml": float(water_rows[0]["total"] or 0),
+        "exercise_entries": [dict(row) for row in exercise_rows],
+        "recent": [_row_entry(row) for row in recent_rows],
+        "frequent": frequent_foods_from_entries([_row_entry(row) for row in frequent_rows], limit),
+    }
 
 
 def insights(user_id: int, days: int = 30) -> dict:

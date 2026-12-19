@@ -47,7 +47,17 @@ class _FakeClient:
 
     def batch(self, stmts):
         self.batches.append(list(stmts))
-        return [_FakeResult() for _ in stmts]
+        results = []
+        for statement in stmts:
+            if not isinstance(statement, tuple):
+                results.append(_FakeResult())
+                continue
+            sql, params = statement
+            if sql.strip().upper().startswith("SELECT") and params:
+                results.append(_FakeResult(("value",), [(params[0],)]))
+            else:
+                results.append(_FakeResult())
+        return results
 
 
 def test_normalize_url_and_row_access():
@@ -86,6 +96,20 @@ def test_cursor_maps_turso_types_and_params():
     rows = cur.fetchall()
     assert [dict(r) for r in rows] == [{"id": 1, "name": "Dal"}, {"id": 2, "name": "Roti"}]
     assert client.calls[0][1] == [1, None, "dal"]
+
+
+def test_turso_query_batch_returns_each_result_in_order():
+    client = _FakeClient()
+    conn = TursoConnection(client)
+    results = conn.query_batch([
+        ("SELECT ? AS value", (True,)),
+        ("SELECT ? AS value", ("second",)),
+    ])
+    assert [[row["value"] for row in result] for result in results] == [[1], ["second"]]
+    assert client.batches[-1] == [
+        ("SELECT ? AS value", [1]),
+        ("SELECT ? AS value", ["second"]),
+    ]
 
 
 def test_turso_seeds_once_and_skips_unchanged_seed(monkeypatch):

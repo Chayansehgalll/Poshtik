@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from datetime import date, timedelta
 
-from src.db import execute, query, query_one
+from src.db import execute, query, query_one, query_batch
 
 STRENGTH_METS = {"light": 2.5, "moderate": 3.5, "vigorous": 6.0}
 
@@ -143,6 +143,42 @@ def history(user_id: int, days: int = 30) -> list[dict]:
     for day in grouped.values():
         day["total_kcal"] = round(day["total_kcal"])
     return list(grouped.values())
+
+
+def page_data(user_id: int, selected_date: str, days: int = 30) -> dict:
+    start_date = (date.today() - timedelta(days=days - 1)).isoformat()
+    weight_rows, exercise_rows = query_batch([
+        ("SELECT log_date, weight_kg FROM weight_logs WHERE user_id=? ORDER BY log_date", (user_id,)),
+        ("""SELECT id, log_date, activity_type, name, duration_min, sets, reps, load_kg,
+                   speed_kmh, incline_pct, intensity, kcal
+            FROM exercise_entries
+            WHERE user_id=? AND (log_date>=? OR log_date=?)
+            ORDER BY log_date DESC, id DESC""",
+         (user_id, start_date, selected_date)),
+    ])
+    weights = [row for row in weight_rows if row["weight_kg"] is not None]
+    recent_weights = weights[-7:]
+    trend_weight = (round(sum(float(row["weight_kg"]) for row in recent_weights) / len(recent_weights), 2)
+                    if recent_weights else None)
+    entries = [dict(row) for row in exercise_rows]
+    selected_entries = [entry for entry in entries if entry["log_date"] == selected_date]
+    grouped = {}
+    for entry in entries:
+        day = grouped.setdefault(entry["log_date"], {
+            "log_date": entry["log_date"], "entries": [], "total_kcal": 0.0,
+        })
+        day["entries"].append(entry)
+        day["total_kcal"] += float(entry["kcal"] or 0)
+    for day in grouped.values():
+        day["total_kcal"] = round(day["total_kcal"])
+    return {
+        "trend_weight": trend_weight,
+        "summary": {
+            "entries": selected_entries,
+            "total_kcal": round(sum(float(entry["kcal"] or 0) for entry in selected_entries)),
+        },
+        "history": list(grouped.values()),
+    }
 
 
 def totals_by_day(user_id: int, start_date: str, end_date: str) -> dict[str, int]:

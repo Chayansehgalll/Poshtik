@@ -15,13 +15,17 @@ def home():
     if d > tracking.today():
         d = tracking.today()
     profile = g.profile
-    weight_logs = tracking.weight_logs(uid)
+    data = tracking.dashboard_data(uid, d)
+    weight_logs = data["weight_logs"]
     trend_weight = tracking.latest_trend_weight(uid, weight_logs)
     targets = tracking.effective_targets(uid, profile, trend_weight or profile.get("weight_kg"))
-    summary = tracking.daily_summary(uid, d, profile, targets)
+    summary = tracking.daily_summary(
+        uid, d, profile, targets, entries=data["entries"], water_ml=data["water_ml"],
+        exercise_entries=data["exercise_entries"],
+    )
     overview = tracking.weight_overview(uid, profile, targets, logs=weight_logs)
-    recent = tracking.recent_entries(uid, 8)
-    frequent = tracking.frequent_foods(uid, 8)
+    recent = data["recent"]
+    frequent = data["frequent"]
     prev_d = (date.fromisoformat(d) - timedelta(days=1)).isoformat()
     next_d = (date.fromisoformat(d) + timedelta(days=1)).isoformat()
     return render_template("dashboard.html", summary=summary, targets=targets, overview=overview,
