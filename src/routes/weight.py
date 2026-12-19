@@ -20,11 +20,13 @@ def weight_page():
     if selected:
         selected["waist_in"] = (tracking.cm_to_inches(selected["waist_cm"])
                                 if selected["waist_cm"] is not None else None)
-    targets = tracking.effective_targets(uid, profile)
-    overview = tracking.weight_overview(uid, profile, targets)
+    logs = tracking.weight_logs(uid)
+    trend_weight = tracking.latest_trend_weight(uid, logs)
+    targets = tracking.effective_targets(uid, profile, trend_weight or profile.get("weight_kg"))
+    overview = tracking.weight_overview(uid, profile, targets, logs=logs)
     if overview.get("waist_cm") is not None:
         overview["waist_in"] = tracking.cm_to_inches(overview["waist_cm"])
-    logs = list(reversed(tracking.weight_logs(uid)))[:60]
+    logs = list(reversed(logs))[:60]
     for log in logs:
         log["waist_in"] = (tracking.cm_to_inches(log["waist_cm"])
                            if log["waist_cm"] is not None else None)

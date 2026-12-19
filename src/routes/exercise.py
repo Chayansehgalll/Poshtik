@@ -8,13 +8,6 @@ from src.services import exercise, tracking
 bp = Blueprint("exercise", __name__)
 
 
-def _body_weight(user_id: int, profile: dict) -> float:
-    weight = tracking.latest_trend_weight(user_id) or profile.get("weight_kg")
-    if not weight:
-        raise ValueError("Add your current weight in your profile before logging exercise.")
-    return float(weight)
-
-
 @bp.route("/exercise", methods=["GET", "POST"])
 @onboarded_required
 def exercise_page():
@@ -23,13 +16,16 @@ def exercise_page():
         d = tracking.today()
     error = None
     form_data = request.form if request.method == "POST" else {}
+    body_weight = tracking.latest_trend_weight(g.user["id"]) or (g.profile or {}).get("weight_kg")
 
     if request.method == "POST":
         d = tracking.parse_date(request.form.get("log_date"), d)
         if d > tracking.today():
             d = tracking.today()
         try:
-            exercise.add_entry(g.user["id"], _body_weight(g.user["id"], g.profile or {}), request.form)
+            if not body_weight:
+                raise ValueError("Add your current weight in your profile before logging exercise.")
+            exercise.add_entry(g.user["id"], float(body_weight), request.form)
         except ValueError as exc:
             error = str(exc)
         else:
@@ -45,7 +41,6 @@ def exercise_page():
         day["date_label"] = date.fromisoformat(day["log_date"]).strftime("%A, %B %d, %Y")
     prev_d = (date.fromisoformat(d) - timedelta(days=1)).isoformat()
     next_d = (date.fromisoformat(d) + timedelta(days=1)).isoformat()
-    body_weight = tracking.latest_trend_weight(g.user["id"]) or (g.profile or {}).get("weight_kg")
     return render_template(
         "exercise.html", d=d, today=tracking.today(), prev_d=prev_d, next_d=next_d,
         summary=summary, history=history, body_weight=body_weight, error=error,

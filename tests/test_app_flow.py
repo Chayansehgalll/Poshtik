@@ -12,6 +12,17 @@ def test_public_pages_load(client):
     assert client.get("/nope").status_code == 404
 
 
+def test_static_assets_do_not_load_user_from_database(client, monkeypatch):
+    import src.app as app_module
+
+    def fail_if_loaded():
+        pytest.fail("Static assets should not load user data.")
+
+    monkeypatch.setattr(app_module, "load_user", fail_if_loaded)
+    response = client.get("/static/style.css")
+    assert response.status_code == 200
+
+
 def test_vercel_requires_stable_session_key_and_turso(monkeypatch, tmp_path):
     monkeypatch.setenv("VERCEL", "1")
     monkeypatch.setenv("POSHTIK_INSTANCE_DIR", str(tmp_path))

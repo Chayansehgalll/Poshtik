@@ -87,6 +87,8 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     @app.before_request
     def before():
+        if request.endpoint and request.endpoint.startswith("static"):
+            return None
         load_user()
         if request.method in ("POST", "PUT", "PATCH", "DELETE"):
             token = request.headers.get("X-CSRF-Token") or request.form.get("_csrf")
@@ -94,8 +96,6 @@ def create_app(test_config: dict | None = None) -> Flask:
                 if request.path.startswith("/api/"):
                     return jsonify({"ok": False, "error": "Invalid or missing security token. Refresh the page."}), 400
                 abort(400)
-        if request.endpoint and request.endpoint.startswith("static"):
-            return None
         return None
 
     @app.after_request

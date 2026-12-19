@@ -9,10 +9,18 @@ def load_user():
     g.user = None
     g.profile = None
     if uid:
-        row = query_one("SELECT id, email, name, created_at FROM users WHERE id=?", (uid,))
+        row = query_one(
+            """SELECT u.id, u.email, u.name, u.created_at, p.*
+               FROM users u LEFT JOIN profiles p ON p.user_id=u.id
+               WHERE u.id=?""",
+            (uid,),
+        )
         if row:
-            g.user = dict(row)
-            g.profile = tracking.get_profile(uid)
+            data = dict(row)
+            g.user = {key: data[key] for key in ("id", "email", "name", "created_at")}
+            profile = {key: value for key, value in data.items()
+                       if key not in ("id", "email", "name", "created_at")}
+            g.profile = tracking.profile_from_row(profile)
 
 
 def login_required(f):

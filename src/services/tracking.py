@@ -263,8 +263,9 @@ def weight_logs(user_id: int) -> list[dict]:
     return [dict(r) for r in rows]
 
 
-def weight_overview(user_id: int, profile: dict, targets: dict | None = None) -> dict:
-    logs = weight_logs(user_id)
+def weight_overview(user_id: int, profile: dict, targets: dict | None = None,
+                    logs: list[dict] | None = None) -> dict:
+    logs = logs if logs is not None else weight_logs(user_id)
     pts = [(l["log_date"], l["weight_kg"]) for l in logs if l["weight_kg"] is not None]
     if not pts:
         return {"points": [], "has_data": False, "start": profile.get("weight_kg"),
@@ -323,8 +324,9 @@ def weight_overview(user_id: int, profile: dict, targets: dict | None = None) ->
     }
 
 
-def latest_trend_weight(user_id: int) -> float | None:
-    pts = [(l["log_date"], l["weight_kg"]) for l in weight_logs(user_id) if l["weight_kg"] is not None]
+def latest_trend_weight(user_id: int, logs: list[dict] | None = None) -> float | None:
+    source = logs if logs is not None else weight_logs(user_id)
+    pts = [(l["log_date"], l["weight_kg"]) for l in source if l["weight_kg"] is not None]
     if not pts:
         return None
     recent = pts[-7:]
@@ -488,16 +490,21 @@ def weekly_report(user_id: int, end_date: str | None = None) -> dict:
 
 
 # ---------------------------------------------------------------- profile helpers
-def get_profile(user_id: int) -> dict | None:
-    row = query_one("SELECT * FROM profiles WHERE user_id=?", (user_id,))
+def profile_from_row(row) -> dict | None:
     if not row:
         return None
     d = dict(row)
+    if d.get("user_id") is None:
+        return None
     try:
         d["medical_flags"] = json.loads(d.get("medical_flags") or "{}")
-    except Exception:
+    except (TypeError, ValueError):
         d["medical_flags"] = {}
     return d
+
+
+def get_profile(user_id: int) -> dict | None:
+    return profile_from_row(query_one("SELECT * FROM profiles WHERE user_id=?", (user_id,)))
 
 
 def user_sizes(profile: dict | None) -> dict:
