@@ -158,6 +158,7 @@
     function aiError(err) {
       const box = $('#ai-error');
       let msg = err.message || 'Something went wrong.';
+      if (err.status === 413) msg = 'Photo upload is too large. Choose a smaller image and try again.';
       if (err.status === 503) msg += ' Add GEMINI_API_KEY to your environment to enable AI logging; manual search still works.';
       box.textContent = msg; show(box);
     }
@@ -204,10 +205,74 @@
     /* image */
     const fileInput = $('#ai-image');
     const preview = $('#ai-preview');
+    const maxSourceImageSize = 16 * 1024 * 1024;
+    const maxUploadImageSize = 3.5 * 1024 * 1024;
+
+    function loadImage(file) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const image = new Image();
+        image.onload = () => { URL.revokeObjectURL(url); resolve(image); };
+        image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read this image.')); };
+        image.src = url;
+      });
+    }
+
+    async function prepareImageUpload(file) {
+      let image;
+      try {
+        image = typeof window.createImageBitmap === 'function'
+          ? await window.createImageBitmap(file)
+          : await loadImage(file);
+      } catch (error) {
+        try { image = await loadImage(file); }
+        catch (fallbackError) {
+          if (file.size <= maxUploadImageSize) return file;
+          throw new Error('This photo format could not be resized. Choose a smaller JPEG, PNG or WebP image.');
+        }
+      }
+
+      const width = image.width || image.naturalWidth;
+      const height = image.height || image.naturalHeight;
+      if (!width || !height) {
+        if (image.close) image.close();
+        if (file.size <= maxUploadImageSize) return file;
+        throw new Error('Could not resize this photo. Choose a smaller image and try again.');
+      }
+
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d');
+      if (!context) {
+        if (image.close) image.close();
+        if (file.size <= maxUploadImageSize) return file;
+        throw new Error('Photo resizing is not supported in this browser.');
+      }
+
+      const dimensions = [1600, 1280, 1024, 820];
+      const qualities = [0.84, 0.76, 0.68, 0.6];
+      let compressed = null;
+      for (let i = 0; i < dimensions.length; i++) {
+        const scale = Math.min(1, dimensions[i] / Math.max(width, height));
+        canvas.width = Math.round(width * scale);
+        canvas.height = Math.round(height * scale);
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        compressed = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', qualities[i]));
+        if (compressed && compressed.size <= maxUploadImageSize) break;
+      }
+      if (image.close) image.close();
+      if (!compressed || compressed.size > maxUploadImageSize) {
+        throw new Error('Could not reduce this photo enough to upload. Choose a smaller image.');
+      }
+      const name = file.name.replace(/\.[^.]+$/, '') || 'meal-photo';
+      return new File([compressed], name + '.jpg', { type: 'image/jpeg', lastModified: file.lastModified });
+    }
+
     fileInput.addEventListener('change', () => {
       const f = fileInput.files && fileInput.files[0];
       if (!f) return;
-      if (f.size > 8 * 1024 * 1024) { toast('Image is too large (max 8 MB).'); fileInput.value = ''; return; }
+      if (f.size > maxSourceImageSize) { toast('Photo is too large (max 16 MB before resizing).'); fileInput.value = ''; return; }
       const url = URL.createObjectURL(f);
       preview.src = url; show(preview);
       $('#dropzone-text').textContent = f.name + ' selected — ready to analyze';
@@ -226,11 +291,13 @@
     $('#btn-analyze-image').addEventListener('click', async () => {
       const f = fileInput.files && fileInput.files[0];
       if (!f) { toast('Choose or take a photo first.'); return; }
-      const fd = new FormData();
-      fd.append('image', f);
-      fd.append('hint', $('#ai-hint').value || '');
-      setAiLoading(true, 'Looking at your plate and identifying each item…');
+      setAiLoading(true, 'Preparing photo for upload…');
       try {
+        const uploadFile = await prepareImageUpload(f);
+        const fd = new FormData();
+        fd.append('image', uploadFile, uploadFile.name);
+        fd.append('hint', $('#ai-hint').value || '');
+        setAiLoading(true, 'Looking at your plate and identifying each item…');
         const d = await api('/api/ai/analyze-image', { method: 'POST', body: fd });
         analysisKind = 'photo'; showAnalysis(d.analysis);
       } catch (err) { aiError(err); }
