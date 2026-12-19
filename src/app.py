@@ -47,6 +47,10 @@ def _instance_dir(app: Flask) -> Path:
 
 
 def create_app(test_config: dict | None = None) -> Flask:
+    is_vercel = bool(os.environ.get("VERCEL"))
+    if is_vercel and not os.environ.get("SECRET_KEY", "").strip():
+        raise RuntimeError("Set a stable SECRET_KEY environment variable on Vercel.")
+
     app = Flask(__name__, template_folder="templates", static_folder="static")
     instance_path = _instance_dir(app)
     instance_path.mkdir(parents=True, exist_ok=True)
@@ -64,7 +68,13 @@ def create_app(test_config: dict | None = None) -> Flask:
     )
     if test_config:
         app.config.update(test_config)
-    if not dbmod._turso_config(app):
+    turso_config = dbmod._turso_config(app)
+    if is_vercel and not turso_config:
+        raise RuntimeError(
+            "Configure TURSO_DATABASE_URL and TURSO_AUTH_TOKEN on Vercel; "
+            "local SQLite cannot safely persist serverless user data."
+        )
+    if not turso_config:
         Path(app.config["DATABASE"]).parent.mkdir(parents=True, exist_ok=True)
 
     dbmod.init_db(app)

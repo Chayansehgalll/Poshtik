@@ -1,11 +1,30 @@
 from datetime import date
 
+import pytest
+
+from src.app import create_app
+
 
 def test_public_pages_load(client):
     assert client.get("/").status_code == 200
     assert client.get("/login").status_code == 200
     assert client.get("/signup").status_code == 200
     assert client.get("/nope").status_code == 404
+
+
+def test_vercel_requires_stable_session_key_and_turso(monkeypatch, tmp_path):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("POSHTIK_INSTANCE_DIR", str(tmp_path))
+    monkeypatch.delenv("SECRET_KEY", raising=False)
+    monkeypatch.delenv("TURSO_DATABASE_URL", raising=False)
+    monkeypatch.delenv("TURSO_AUTH_TOKEN", raising=False)
+
+    with pytest.raises(RuntimeError, match="stable SECRET_KEY"):
+        create_app({"TESTING": True})
+
+    monkeypatch.setenv("SECRET_KEY", "stable-test-key")
+    with pytest.raises(RuntimeError, match="TURSO_DATABASE_URL"):
+        create_app({"TESTING": True})
 
 
 def test_api_requires_login(client):

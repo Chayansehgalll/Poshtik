@@ -64,6 +64,8 @@ turso db tokens create poshtik       # use as TURSO_AUTH_TOKEN
 
 Add both variables (plus `GEMINI_API_KEY`, `SECRET_KEY`, and `COOKIE_SECURE=true`) in Vercel → Project → Settings → Environment Variables, then redeploy. Locally, leave Turso variables blank to keep using `instance/annapurna.db`. The schema is created automatically on first connection and the food seed is only re-upserted when it actually changes, keeping cold starts fast.
 
+The app refuses to start on Vercel unless `SECRET_KEY`, `TURSO_DATABASE_URL`, and `TURSO_AUTH_TOKEN` are configured. This prevents accounts and sessions from depending on ephemeral per-instance files.
+
 Switching an existing installation from SQLite to Turso does not copy its existing accounts or logs; the two databases are separate. Migrate any existing data before directing users to the Turso-backed deployment.
 
 ## Tests
