@@ -52,7 +52,7 @@
         <div class="sub">{% block page_sub %}{% endblock %}</div>
       </div>
       {% if profile and profile.onboarded %}
-      <button class="btn" type="button" data-open-add>{{ icons.icon('plus') }} <span class="hide-mobile">Add food</span></button>
+      <button class="btn" type="button" data-open-add>{{ icons.icon('plus') }} <span>Add meal</span></button>
       {% endif %}
     </header>
     <main class="content" id="main">
@@ -62,8 +62,9 @@
 </div>
 <nav class="bottom-nav" aria-label="Mobile navigation">
   <a href="{{ url_for('dashboard.home') }}" class="{{ 'active' if request.endpoint == 'dashboard.home' else '' }}">{{ icons.icon('home') }}<span>Today</span></a>
+  <a href="{{ url_for('exercise.exercise_page') }}" class="{{ 'active' if request.endpoint == 'exercise.exercise_page' else '' }}">{{ icons.icon('flame') }}<span>Exercise</span></a>
   <a href="{{ url_for('weight.weight_page') }}" class="{{ 'active' if request.endpoint == 'weight.weight_page' else '' }}">{{ icons.icon('scale') }}<span>Progress</span></a>
-  <button class="add-fab" type="button" data-open-add aria-label="Add food">{{ icons.icon('plus') }}<span>Add</span></button>
+  <button class="add-fab" type="button" data-open-add aria-label="Add meal">{{ icons.icon('plus') }}<span>Add</span></button>
   <a href="{{ url_for('reports.reports_page') }}" class="{{ 'active' if request.endpoint == 'reports.reports_page' else '' }}">{{ icons.icon('chart') }}<span>Reports</span></a>
   <a href="{{ url_for('settings.settings_page') }}" class="{{ 'active' if request.endpoint == 'settings.settings_page' else '' }}">{{ icons.icon('settings') }}<span>More</span></a>
 </nav>

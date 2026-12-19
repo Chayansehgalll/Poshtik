@@ -12,6 +12,15 @@ def test_public_pages_load(client):
     assert client.get("/nope").status_code == 404
 
 
+def test_mobile_navigation_includes_exercise_and_labeled_meal_action(user):
+    dashboard = user.get("/dashboard").get_data(as_text=True)
+    assert '<a href="/exercise"' in dashboard
+    assert "<span>Add meal</span>" in dashboard
+
+    exercise = user.get("/exercise").get_data(as_text=True)
+    assert '<a href="/exercise" class="active">' in exercise
+
+
 def test_static_assets_do_not_load_user_from_database(client, monkeypatch):
     import src.app as app_module
 

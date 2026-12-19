@@ -619,12 +619,12 @@ main.content { animation: fadeUp .3s ease both; }
   .content { padding: 8px 16px calc(var(--nav-h) + 34px); }
   .topbar { padding: 12px 16px; }
   .bottom-nav {
-    display: flex; position: fixed; bottom: 10px; left: 10px; right: 10px; height: var(--nav-h);
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); position: fixed; bottom: 10px; left: 10px; right: 10px; height: var(--nav-h);
     background: color-mix(in srgb, var(--surface) 96%, transparent); backdrop-filter: blur(14px);
-    border: 1px solid var(--line); border-radius: 22px; z-index: 40; justify-content: space-around; align-items: center;
-    padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 12px 36px rgba(0, 0, 0, .38);
+    border: 1px solid var(--line); border-radius: 22px; z-index: 40; align-items: center;
+    padding: 0 5px env(safe-area-inset-bottom); box-shadow: 0 12px 36px rgba(0, 0, 0, .38);
   }
-  .bottom-nav a { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .62rem; font-weight: 650; color: var(--muted); padding: 6px 10px; border-radius: 12px; min-width: 52px; }
+  .bottom-nav a { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 2px; font-size: .62rem; font-weight: 650; color: var(--muted); padding: 6px 2px; border-radius: 12px; white-space: nowrap; }
   .bottom-nav a.active { color: var(--brand-strong); }
   .bottom-nav svg { width: 21px; height: 21px; }
   .bottom-nav .add-fab { background: linear-gradient(135deg, #c89555, #e1bc7d); color: var(--on-brand) !important; width: 48px; height: 48px; border-radius: 50%; justify-content: center; padding: 0; margin-top: -24px; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
@@ -674,7 +674,6 @@ main.content { animation: fadeUp .3s ease both; }
   .coach-chat-card .chat { max-height: 55vh; }
   .choice-grid.three { grid-template-columns: 1fr 1fr; }
   .onboard-card { padding: 20px; border-radius: 20px; }
-  .topbar .hide-mobile { display: none; }
   .flashes { top: 10px; right: 10px; left: 10px; max-width: none; }
   .msg { max-width: 94%; }
 }
