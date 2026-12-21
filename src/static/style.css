@@ -311,6 +311,8 @@ details.accordion[open] > summary::after { content: "–"; }
 .result-item { border: 1px solid var(--line); border-radius: 16px; padding: 13px; background: var(--surface-2); }
 .result-item .ri-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .result-item .ri-top input { flex: 1; min-width: 160px; font-weight: 650; }
+.ri-portion { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.ri-portion input { width: 82px; min-width: 0; padding: 7px 9px; text-align: center; }
 .ri-macros { display: flex; gap: 12px; flex-wrap: wrap; font-size: .8rem; color: var(--muted); margin-top: 8px; }
 .ri-macros b { color: var(--text); font-weight: 700; }
 .ri-note { font-size: .76rem; color: var(--muted); margin-top: 6px; }

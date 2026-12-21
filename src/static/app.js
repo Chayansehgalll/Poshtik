@@ -344,6 +344,11 @@
         const n = it.nutrients || {};
         const range = (it.kcal_low !== undefined) ? ('Range ≈ ' + Math.round(it.kcal_low) + '–' + Math.round(it.kcal_high) + ' kcal') : '';
         const src = it.source === 'database' ? '<span class="badge green">database match</span>' : '<span class="badge orange">AI estimate</span>';
+        const quantity = Number(it.quantity);
+        const unit = String(it.unit || '').trim();
+        const hasQuantity = Number.isFinite(quantity) && quantity > 0 && unit && unit !== 'g';
+        const unitOption = unitList.find(u => u[0] === unit);
+        const unitLabel = unitOption ? unitOption[1] : unit;
         const meta = [];
         if (it.regional_variant) meta.push('Variant: ' + it.regional_variant);
         if (it.cooking_method) meta.push('Method: ' + it.cooking_method);
@@ -353,10 +358,16 @@
         return '<div class="result-item" data-ri="' + i + '">' +
           '<div class="ri-top">' +
           '<input type="text" data-ri-name value="' + esc(it.name) + '" aria-label="Food name">' +
-          '<label class="sr-only" for="ri-g-' + i + '">Grams</label>' +
-          '<input id="ri-g-' + i + '" type="number" data-ri-grams min="1" max="5000" step="1" value="' + esc(it.grams) + '" style="width:88px" inputmode="decimal" aria-label="Portion grams">' +
-          '<span class="muted" style="font-size:.78rem">g</span>' +
           '<button type="button" class="icon-btn" data-ri-remove aria-label="Remove item" style="width:30px;height:30px">✕</button></div>' +
+          '<div class="ri-portion">' +
+          (hasQuantity
+            ? '<label class="sr-only" for="ri-q-' + i + '">Quantity in ' + esc(unitLabel) + '</label>' +
+              '<input id="ri-q-' + i + '" type="number" data-ri-quantity min="0.01" max="1000" step="0.1" value="' + esc(quantity) + '" inputmode="decimal" aria-label="Quantity">' +
+              '<span class="muted">' + esc(unitLabel) + '</span><span class="muted">·</span>'
+            : '') +
+          '<label class="sr-only" for="ri-g-' + i + '">Portion grams</label>' +
+          '<input id="ri-g-' + i + '" type="number" data-ri-grams min="1" max="5000" step="1" value="' + esc(it.grams) + '" inputmode="decimal" aria-label="Portion grams">' +
+          '<span class="muted">g</span></div>' +
           '<div class="ri-macros"><span><b data-ri-kcal>' + nf(it.kcal) + '</b> kcal</span><span>P <b data-ri-p>' + nf(it.protein_g, 1) + '</b> g</span>' +
           '<span>C <b data-ri-c>' + nf(it.carbs_g, 1) + '</b> g</span><span>F <b data-ri-f>' + nf(it.fat_g, 1) + '</b> g</span>' +
           '<span>Fibre <b data-ri-fib>' + (it.fiber_g === null || it.fiber_g === undefined ? '—' : nf(it.fiber_g, 1)) + '</b> g</span>' +
@@ -368,14 +379,30 @@
       }).join('');
     }
 
-    async function recalcItem(i) {
+    async function recalcItem(i, changedField) {
       const it = analysis && analysis.items[i];
       if (!it) return;
       const card = $('[data-ri="' + i + '"]', $('#ai-items'));
       const name = $('[data-ri-name]', card).value.trim() || it.name;
-      const grams = parseFloat($('[data-ri-grams]', card).value);
+      const gramsInput = $('[data-ri-grams]', card);
+      const quantityInput = $('[data-ri-quantity]', card);
+      let grams = parseFloat(gramsInput.value);
+      let quantity = quantityInput ? parseFloat(quantityInput.value) : Number(it.quantity);
+      if (quantityInput && (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1000)) {
+        toast('Enter a quantity between 0.01 and 1000.');
+        return;
+      }
+      if (changedField === 'quantity') {
+        grams = Number(it.grams) * quantity / Number(it.quantity);
+      } else if (changedField === 'grams' && quantityInput) {
+        quantity = Number(it.quantity) * grams / Number(it.grams);
+        if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1000) { toast('The matching quantity must be between 0.01 and 1000.'); return; }
+      }
       if (isNaN(grams) || grams < 1 || grams > 5000) { toast('Enter grams between 1 and 5000.'); return; }
       it.name = name; it.grams = round(grams, 1);
+      if (quantityInput) it.quantity = round(quantity, 2);
+      gramsInput.value = it.grams;
+      if (quantityInput) quantityInput.value = it.quantity;
       try {
         const d = await api('/api/ai/recalculate', {
           method: 'POST',
@@ -404,7 +431,9 @@
       const card = e.target.closest('[data-ri]');
       if (!card) return;
       const i = Number(card.dataset.ri);
-      if (e.target.matches('[data-ri-name]') || e.target.matches('[data-ri-grams]')) recalcItem(i);
+      if (e.target.matches('[data-ri-name]')) recalcItem(i, 'name');
+      else if (e.target.matches('[data-ri-grams]')) recalcItem(i, 'grams');
+      else if (e.target.matches('[data-ri-quantity]')) recalcItem(i, 'quantity');
     });
     $('#ai-items').addEventListener('click', (e) => {
       if (!e.target.closest('[data-ri-remove]')) return;

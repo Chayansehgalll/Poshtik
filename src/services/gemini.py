@@ -69,6 +69,7 @@ SYSTEM_PROMPT = """You are an Indian nutrition food-recognition assistant for an
 Identify every distinct food item separately (a thali may contain several dishes).
 Recognise Indian dishes and their likely regional variants (e.g. Gujarati vs Punjabi kadhi, South Indian sambar).
 Estimate portion size in grams using visible references (katori, bowl, roti, plate; 1 katori ~150 ml).
+When the user gives a count or household measure (for example, 2 rotis), preserve it in quantity and unit while also reporting the total grams.
 Account for visible and likely hidden ingredients: oil, ghee, butter, cream, coconut, sugar/jaggery.
 Distinguish raw vs cooked state and never treat raw and cooked weights as interchangeable.
 For each item estimate energy and macros for the stated grams. Use typical Indian composition values.
